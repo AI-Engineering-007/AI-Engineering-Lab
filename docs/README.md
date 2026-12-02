@@ -1,0 +1,22 @@
+# Документация лаборатории
+
+Действующие правила и устройство приложения отделены от отчётов завершённых этапов. Текущий scope остаётся S01; образовательная приёмка урока ещё не завершена.
+
+## Действующие документы
+
+| Папка | Документы |
+| --- | --- |
+| `product/` | [UX](product/ux-design.md), [Content Design Guidelines](product/content-guidelines.md). |
+| `architecture/` | [Архитектура](architecture/architecture.md), [Domain model](architecture/domain-model.md), [Решения и ADR](architecture/decisions.md). |
+| `planning/` | [Implementation plan](planning/implementation-plan.md). Будущие slices описаны, но не разрешены к реализации. |
+
+Основная [спецификация](../agentic-engineering-lab-spec.md) и [инструкции для разработки](../AGENTS.md) остаются в корне workspace. Команды установки и запуска находятся в [README приложения](../README.md).
+
+## История этапов
+
+| Папка | Материалы |
+| --- | --- |
+| `history/discovery/` | [Первоначальный product review](history/discovery/product-review.md), [исследование прежнего HTML](history/discovery/reference-review.md). |
+| `history/s01/` | [Исходная проверка S01](history/s01/s01-verification.md), [UX & Content Refinement](history/s01/s01-refinement.md), [навигация и организация документов](history/s01/navigation-and-docs.md), [screenshots](history/s01/screenshots/). |
+
+Исторический отчёт описывает состояние на момент своего этапа. Текущие правила берутся из действующих документов и AGENTS.md. Screenshots S01 сохраняются в общей папке этапа; повторный browser test обновляет соответствующие captures.
