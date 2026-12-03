@@ -7,9 +7,10 @@ import { removeTestDirectory, testDirectory } from '../helpers';
 import { Store } from '../../src/server/store';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 
 type Lab = { url: string; restart: () => Promise<void> };
-export const test = base.extend<{ lab: Lab; labSeed: 'current' | 'legacy' }>({
+export const test = base.extend<{ lab: Lab; labSeed: 'current' | 'legacy' | 'question-less-feedback' }>({
   labSeed: ['current', { option: true }],
   lab: async ({ browserName, labSeed }, use) => {
     if (browserName !== 'chromium') throw new Error('S01 browser verification currently targets Chromium.');
@@ -20,6 +21,14 @@ export const test = base.extend<{ lab: Lab; labSeed: 'current' | 'legacy' }>({
       store.save({ key: 'lesson-notes', value: 'Fixture note saved before refinement', expectedVersion: 0, mutationId: randomUUID() });
       store.savePosition({ sectionId: 'mental-model', ratio: .2 });
       store.close();
+    }
+    if (labSeed === 'question-less-feedback') {
+      // Feedback saved by S02 before questions were stored with sync replies.
+      new Store(directory).close();
+      const db = new DatabaseSync(resolve(directory, 'lab.sqlite'));
+      const record = { id: randomUUID(), source: 'sync', scope: 'block:interview-answer', markdown: 'Сохранённый **ответ** без вопроса.', createdAt: '2026-12-02T10:00:00.000Z', contentRevision: 'brownfield-context-recovery-3' };
+      db.prepare('INSERT INTO mentor_feedback VALUES (?, ?, ?, NULL)').run(record.id, 'a'.repeat(64), JSON.stringify(record));
+      db.close();
     }
     const reservation = createServer(); reservation.listen(0, '127.0.0.1'); await once(reservation, 'listening');
     const address = reservation.address(); if (!address || typeof address === 'string') throw new Error('No test port');

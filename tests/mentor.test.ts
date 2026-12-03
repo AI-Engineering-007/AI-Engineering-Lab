@@ -115,6 +115,7 @@ it('validates at preview and apply, returns the same receipt on semantic retry a
   const applied = await put('apply', { raw, fingerprint: preview.fingerprint });
   expect(applied.statusCode).toBe(200);
   expect(store.mentor.history().feedback).toHaveLength(2);
+  expect(store.mentor.history().feedback.map(record => record.question)).toEqual([selection.question, selection.question]);
   expect(store.values()).toEqual(before);
   save('stop-note', 'Другая запись');
   const reordered = JSON.stringify(Object.fromEntries(Object.entries(response).reverse()), null, 2);
@@ -156,7 +157,7 @@ it('marks a response stale at Apply time and stores its reply only by a separate
   expect(store.mentor.previewImport(raw).stale).toContain('Изменилось в пакете');
   expect(store.mentor.history().feedback).toHaveLength(0);
   const saved = await put('stale-feedback', { raw });
-  expect(saved.json()).toMatchObject({ source: 'stale', markdown: response.reply });
+  expect(saved.json()).toMatchObject({ source: 'stale', markdown: response.reply, question: selection.question });
   expect((await put('stale-feedback', { raw })).json()).toEqual(saved.json());
   expect(store.mentor.history().feedback).toHaveLength(1);
   expect(store.mentor.history().exchanges[0].receipt).toBeUndefined();

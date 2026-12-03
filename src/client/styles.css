@@ -318,7 +318,18 @@ textarea:focus { border-color: var(--accent); }
 .next-step > div:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
 .lesson-mentor-actions button, .mentor-actions button, .block-mentor { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .content-block { scroll-margin-top: 85px; }
-.block-mentor { margin-top: 4px; font-size: .8125rem; }
+.block-mentor { position: relative; display: flex; margin: 2px 0 0 auto; min-height: 44px; color: var(--muted); }
+.block-mentor:hover { color: var(--accent); }
+.block-mentor::after { content: attr(data-tooltip); position: absolute; right: 0; bottom: calc(100% + 4px); z-index: 5; padding: 5px 9px; border-radius: 6px; background: var(--text); color: var(--surface); font-size: .78rem; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s; }
+.block-mentor:is(:hover, :focus-visible)::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .block-mentor::after { transition: none; } }
+.lesson-export { margin: 6px 0 0; }
+.lesson-export-actions { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.lesson-export button { display: inline-flex; align-items: center; gap: 6px; }
+.lesson-export-result { border: 1px solid var(--border); background: var(--subtle); border-radius: 8px; padding: 4px 14px 6px; margin-top: 6px; font-size: .875rem; }
+.lesson-export-result p { margin: 8px 0; }
+.lesson-export-result summary { cursor: pointer; min-height: 32px; padding: 6px 0; color: var(--accent); font-weight: 600; }
+.lesson-export-result textarea { width: 100%; background: var(--surface); font: .8rem/1.55 Consolas, monospace; }
 .mentor-dialog {
   width: min(660px, calc(100vw - 28px)); max-width: none; max-height: calc(100dvh - 40px);
   overflow: hidden; padding: 0; border: 1px solid var(--border);
@@ -359,6 +370,13 @@ textarea:focus { border-color: var(--accent); }
 .mentor-action-summary dd { margin: 0 0 6px; }
 .mentor-error { color: var(--warning); background: var(--warning-soft); border-radius: 8px; padding: 10px 12px; }
 .mentor-raw-download { display: block; }
+.mentor-history-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.mentor-history-item { padding: 10px 0 8px; border-top: 1px solid var(--border); }
+.mentor-dialog .mentor-question { margin: 0 0 2px; font-weight: 650; white-space: pre-wrap; }
+.mentor-question.unknown { color: var(--muted); font-style: italic; font-weight: 500; }
+.mentor-dialog .mentor-history-meta { margin: 0 0 4px; color: var(--muted); font-size: .8rem; }
+.mentor-answer { margin-left: 18px; padding-left: 12px; border-left: 2px solid var(--accent-border); }
+.mentor-answer > summary { cursor: pointer; min-height: 36px; padding: 7px 0; font-size: .875rem; font-weight: 600; color: var(--accent); }
 @media (max-width: 700px) {
   .mentor-dialog { max-height: calc(100dvh - 28px); }
   .mentor-body { padding: 8px 16px 18px; }
