@@ -3,7 +3,16 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { positionSchema, saveValueSchema } from '../shared/model.js';
+import { applySchema, askSelectionSchema, exportSchema, freeFeedbackSchema, importTextSchema, mentorSelectionSchema } from '../shared/mentor.js';
+import type { ZodType } from 'zod';
 import { Store, StoreError } from './store.js';
+import { responseSchemaJson } from './mentor.js';
+
+function mentorInput<T>(schema: ZodType<T>, body: unknown) {
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) throw new StoreError(400, 'invalid_mentor_input', 'Проверь заполнение полей и размер текста.');
+  return parsed.data;
+}
 
 export async function createApp(options: { store: Store; origin: string; frontend?: 'dev' | 'production' }) {
   const { store, origin } = options;
@@ -35,7 +44,7 @@ export async function createApp(options: { store: Store; origin: string; fronten
   });
 
   app.get('/api/health', async () => ({ status: 'ok' }));
-  app.get('/api/bootstrap', async () => ({ lesson: store.lesson, glossary: store.glossary, contentWarning: store.contentWarning, values: store.values(), position: store.position(), csrfToken }));
+  app.get('/api/bootstrap', async () => ({ lesson: store.lesson, glossary: store.glossary, contentWarning: store.contentWarning, values: store.values(), position: store.position(), recommendation: store.mentor.recommendation(), csrfToken }));
   app.put('/api/values', async (request, reply) => {
     const parsed = saveValueSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ code: 'invalid_value', message: 'Проверь формат записи, размер текста и версию.' });
@@ -46,6 +55,19 @@ export async function createApp(options: { store: Store; origin: string; fronten
     if (!parsed.success) return reply.code(400).send({ code: 'invalid_position', message: 'Некорректная позиция чтения.' });
     return store.savePosition(parsed.data);
   });
+  const mentorLimits = { bodyLimit: 2 * 1024 * 1024 };
+  app.get('/api/mentor/history', async () => store.mentor.history());
+  app.get('/api/mentor/schema', async (_request, reply) => reply.type('application/json').send(responseSchemaJson));
+  app.put('/api/mentor/ask', async request => store.mentor.ask(mentorInput(askSelectionSchema, request.body)));
+  app.put('/api/mentor/feedback', async request => store.mentor.saveAsk(mentorInput(freeFeedbackSchema, request.body)));
+  app.put('/api/mentor/context', async request => store.mentor.previewExport(mentorInput(mentorSelectionSchema, request.body)));
+  app.put('/api/mentor/requests', async request => store.mentor.export(mentorInput(exportSchema, request.body)));
+  app.put('/api/mentor/preview', mentorLimits, async request => store.mentor.previewImport(mentorInput(importTextSchema, request.body).raw));
+  app.put('/api/mentor/apply', mentorLimits, async request => {
+    const { raw, fingerprint } = mentorInput(applySchema, request.body);
+    return store.mentor.apply(raw, fingerprint);
+  });
+  app.put('/api/mentor/stale-feedback', mentorLimits, async request => store.mentor.saveStale(mentorInput(importTextSchema, request.body).raw));
   app.addHook('onClose', async () => store.close());
 
   if (options.frontend === 'dev') {

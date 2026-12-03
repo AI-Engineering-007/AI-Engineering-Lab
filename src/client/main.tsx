@@ -1,11 +1,13 @@
 import { StrictMode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BookOpen, Check, CheckCheck, CircleHelp, Compass, FileText, House, Layers3, Menu, Moon, PanelLeftClose, PanelLeftOpen, Save, ShieldCheck, Sun, X } from 'lucide-react';
+import { BookOpen, Check, CheckCheck, CircleHelp, Compass, FileText, House, Layers3, Menu, MessageCircle, Moon, PanelLeftClose, PanelLeftOpen, RefreshCw, Save, ShieldCheck, Sun, X } from 'lucide-react';
 import type { Block, Bootstrap, GlossaryCatalog, Lesson, Position } from '../shared/model';
+import { blockLabel, valueRef, type MentorRecommendation } from '../shared/mentor';
 import { Api, bootstrap, downloadText } from './api';
 import { Learner, type Draft } from './learner';
 import { GlossaryList, GlossaryProvider, GlossaryTerm, GlossaryText } from './glossary';
 import { Prose, safeUrl } from './prose';
+import { MentorDialog, type MentorMode } from './mentor';
 import './styles.css';
 
 const emptyGlossary: GlossaryCatalog = {};
@@ -50,7 +52,10 @@ function ContentBlock({ block, learner, drafts }: { block: Block; learner: Learn
   }
 }
 
-function Today({ lesson, position, drafts, learner, openLesson }: { lesson: Lesson; position: Position | null; drafts: Record<string, Draft>; learner: Learner; openLesson: () => void }) {
+function Today({ lesson, position, drafts, learner, openLesson, recommendation, followRecommendation }: {
+  lesson: Lesson; position: Position | null; drafts: Record<string, Draft>; learner: Learner; openLesson: () => void;
+  recommendation: MentorRecommendation | null; followRecommendation: (recommendation: MentorRecommendation) => void;
+}) {
   const section = lesson.sections.find(item => item.id === position?.sectionId);
   const nextTask = lesson.sections.flatMap(s => s.blocks).find(b => b.type === 'exercise' && drafts[b.id].text !== 'completed');
   return <main className="today-page" id="main-content" tabIndex={-1}>
@@ -62,10 +67,18 @@ function Today({ lesson, position, drafts, learner, openLesson }: { lesson: Less
       <div className="learning-objective today-objective"><span className="kicker">Учебная цель</span><p>{lesson.objective}</p></div>
       <section className="next-step" aria-labelledby="next-step-title">
         <div className="step-icon"><FileText size={22} aria-hidden="true" /></div>
-        <div><span className="kicker">Ближайшее действие</span><h3 id="next-step-title"><GlossaryText>{nextTask?.type === 'exercise' ? nextTask.title : 'Проверить свои выводы'}</GlossaryText></h3><p className="step-outcome"><GlossaryText>{nextTask?.type === 'exercise' ? `Ожидаемый результат: ${nextTask.artifact}` : 'Вернись к ответам, рефлексии и материалам проверки. Отметки заданий не присваивают оценку компетенции.'}</GlossaryText></p></div>
-        <span className="state-badge">{nextTask ? drafts[nextTask.id].text === 'in_progress' ? 'В работе' : 'Не начато' : 'Задания отмечены'}</span>
+        <div><span className="kicker">Ближайшее действие</span><h3 id="next-step-title"><GlossaryText>{recommendation?.label ?? (nextTask?.type === 'exercise' ? nextTask.title : 'Проверить свои выводы')}</GlossaryText></h3>{recommendation ? <>
+          <p className="step-outcome"><strong>Цель.</strong> <GlossaryText>{recommendation.action.objective}</GlossaryText></p>
+          <p><strong>Почему сейчас.</strong> <GlossaryText>{recommendation.action.reason}</GlossaryText></p>
+          <p className="step-outcome"><strong>Ожидаемый результат.</strong> <GlossaryText>{recommendation.action.expectedResult}</GlossaryText></p>
+        </> : <p className="step-outcome"><GlossaryText>{nextTask?.type === 'exercise' ? `Ожидаемый результат: ${nextTask.artifact}` : 'Вернись к ответам, рефлексии и материалам проверки. Отметки заданий не присваивают оценку компетенции.'}</GlossaryText></p>}</div>
+        <span className="state-badge">{recommendation ? 'Совет наставника' : nextTask ? drafts[nextTask.id].text === 'in_progress' ? 'В работе' : 'Не начато' : 'Задания отмечены'}</span>
       </section>
-      <div className="today-continue"><button className="primary-button" onClick={openLesson}><BookOpen size={18} aria-hidden="true" />{section ? 'Продолжить с места остановки' : 'Открыть урок'}</button><p className="resume-label">{section ? `Последний раздел: ${section.title}` : 'Ментальная модель и объяснения доступны в самом уроке.'}</p></div>
+      <div className="today-continue">
+        {recommendation && <button className="primary-button" onClick={() => followRecommendation(recommendation)}>{recommendation.action.kind === 'ask_mentor' ? 'Спросить наставника' : 'Перейти к действию'}</button>}
+        <button className={recommendation ? '' : 'primary-button'} onClick={openLesson}>{!recommendation && <BookOpen size={18} aria-hidden="true" />}{section ? 'Продолжить с места остановки' : 'Открыть урок'}</button>
+        <p className="resume-label">{section ? `Последний раздел: ${section.title}` : 'Ментальная модель и объяснения доступны в самом уроке.'}</p>
+      </div>
     </section>
     <details className="project-context"><summary><Compass size={17} aria-hidden="true" /><span>Проект практики: <strong>HetmanInvest</strong></span><span className="project-selection">Выбран предварительно</span></summary><div className="project-context-details"><Prose>{lesson.projectContext}</Prose></div></details>
     <section className="today-resume"><div><span className="kicker">Точка остановки</span><h2>Оставь себе контекст</h2><p>Короткая запись поможет вернуться после перерыва. Здесь нет дедлайнов и обязательного наверстывания.</p></div><TextField fieldKey="stop-note" label="Где продолжить" placeholder="Что осталось проверить? Какой следующий небольшой шаг?" compact learner={learner} drafts={drafts} /></section>
@@ -73,7 +86,10 @@ function Today({ lesson, position, drafts, learner, openLesson }: { lesson: Less
   </main>;
 }
 
-function Workspace({ lesson, learner, drafts, initialPosition, onPosition, api }: { lesson: Lesson; learner: Learner; drafts: Record<string, Draft>; initialPosition: Position; onPosition: (p: Position) => void; api: Api }) {
+function Workspace({ lesson, learner, drafts, initialPosition, onPosition, api, openMentor, targetBlock }: {
+  lesson: Lesson; learner: Learner; drafts: Record<string, Draft>; initialPosition: Position; onPosition: (p: Position) => void; api: Api;
+  openMentor: (mode: MentorMode) => void; targetBlock?: string;
+}) {
   const [current, setCurrent] = useState(initialPosition.sectionId);
   const [positionError, setPositionError] = useState(false);
   const latestPosition = useRef(initialPosition);
@@ -84,7 +100,9 @@ function Workspace({ lesson, learner, drafts, initialPosition, onPosition, api }
     const initial = initialPosition;
     const frame = requestAnimationFrame(() => {
       const element = document.getElementById(initial.sectionId);
-      if (element) window.scrollTo({ top: initial.sectionId === lesson.sections[0].id && initial.ratio === 0 ? 0 : element.offsetTop - 96 + initial.ratio * Math.max(1, element.offsetHeight - 80) });
+      const target = targetBlock ? document.getElementById(`block-${targetBlock}`) : null;
+      if (target) { target.scrollIntoView({ block: 'start', behavior: 'instant' }); target.focus({ preventScroll: true }); }
+      else if (element) window.scrollTo({ top: initial.sectionId === lesson.sections[0].id && initial.ratio === 0 ? 0 : element.offsetTop - 96 + initial.ratio * Math.max(1, element.offsetHeight - 80) });
       scrollReady.current = true;
     });
     let timer: ReturnType<typeof setTimeout>;
@@ -113,8 +131,15 @@ function Workspace({ lesson, learner, drafts, initialPosition, onPosition, api }
     <main className="lesson-reader" id="main-content" tabIndex={-1}>
       <div className="mobile-outline"><label htmlFor="section-select">Раздел урока</label><select id="section-select" value={current} onChange={event => jump(event.target.value)}>{lesson.sections.map(s => <option value={s.id} key={s.id}>{s.title}</option>)}</select></div>
       <header className="lesson-header"><span className="track-label">Компетенция: <GlossaryTerm id="context-engineering">Context Engineering</GlossaryTerm></span><h1>{lesson.title}</h1><p className="lesson-lead">{lesson.subtitle}</p><div className="learning-objective"><span className="kicker">Учебная цель</span><p>{lesson.objective}</p></div><details className="career"><summary>Как это связано с работой и интервью</summary><Prose>{lesson.careerRelevance}</Prose><ul>{lesson.outcomes.map(outcome => <li key={outcome}><GlossaryText>{outcome}</GlossaryText></li>)}</ul></details></header>
+      <div className="lesson-mentor-actions">
+        <button onClick={() => openMentor({ kind: 'ask' })}><MessageCircle size={16} aria-hidden="true" />Спросить наставника</button>
+        <button onClick={() => openMentor({ kind: 'sync' })}><RefreshCw size={16} aria-hidden="true" />Синхронизация обучения</button>
+      </div>
       {positionError && <p role="alert" className="position-error">Не удалось сохранить позицию чтения. <button className="text-button" onClick={() => { void api.position(latestPosition.current).then(() => setPositionError(false)).catch(() => setPositionError(true)); }}>Повторить</button></p>}
-      {lesson.sections.map(section => <section key={section.id} id={section.id} className="lesson-section" aria-labelledby={`${section.id}-title`}><div className="section-heading"><h2 id={`${section.id}-title`}>{section.title}</h2><p>{section.summary}</p></div>{section.blocks.map(block => <div key={block.id} className={`content-block block-${block.type}`}><ContentBlock block={block} learner={learner} drafts={drafts} /></div>)}</section>)}
+      {lesson.sections.map(section => <section key={section.id} id={section.id} className="lesson-section" aria-labelledby={`${section.id}-title`}><div className="section-heading"><h2 id={`${section.id}-title`}>{section.title}</h2><p>{section.summary}</p></div>{section.blocks.map((block, index) => <div id={`block-${block.id}`} tabIndex={-1} key={block.id} className={`content-block block-${block.type}`}>
+        <ContentBlock block={block} learner={learner} drafts={drafts} />
+        <button className="text-button block-mentor" aria-label={`Спросить об этом блоке «${blockLabel(block, section.title, index)}»`} onClick={() => openMentor({ kind: 'ask', blockId: block.id })}><MessageCircle size={15} aria-hidden="true" />Спросить об этом блоке</button>
+      </div>)}</section>)}
       <section id="personal-notes" className="lesson-section"><h2>Личные заметки</h2><TextField fieldKey="lesson-notes" label="Наблюдения, вопросы и ссылки" description="Сохраняй реальные наблюдения; планы и предположения отмечай отдельно." learner={learner} drafts={drafts} /><TextField fieldKey="stop-note" label="Где продолжить" compact learner={learner} drafts={drafts} /><div className="session-end"><Check size={18} aria-hidden="true" /><p>Можно остановиться здесь. Сохранённые ответы и точка чтения останутся до следующей сессии.</p></div></section>
     </main>
   </div>;
@@ -126,6 +151,9 @@ function ReadyApp({ data }: { data: Bootstrap }) {
   const drafts = useSyncExternalStore(learner.subscribe, learner.getSnapshot);
   const [page, setPage] = useState(location.hash.startsWith('#/lesson') ? 'lesson' : 'today');
   const [position, setPosition] = useState<Position | null>(data.position);
+  const [mentor, setMentor] = useState<MentorMode | null>(null);
+  const [recommendation, setRecommendation] = useState(data.recommendation);
+  const [targetBlock, setTargetBlock] = useState<string | undefined>(() => location.hash.split('/')[3]);
   const [destination, setDestination] = useState<Position>(() => {
     const section = location.hash.split('/')[2];
     return data.lesson.sections.some(s => s.id === section) ? { sectionId: section, ratio: 0 } : data.position ?? { sectionId: data.lesson.sections[0].id, ratio: 0 };
@@ -156,6 +184,7 @@ function ReadyApp({ data }: { data: Bootstrap }) {
       if (lessonRoute) {
         const section = location.hash.split('/')[2];
         setDestination(data.lesson.sections.some(s => s.id === section) ? { sectionId: section, ratio: 0 } : position ?? { sectionId: data.lesson.sections[0].id, ratio: 0 });
+        setTargetBlock(location.hash.split('/')[3]);
       }
       setPage(lessonRoute ? 'lesson' : 'today');
     };
@@ -168,7 +197,24 @@ function ReadyApp({ data }: { data: Bootstrap }) {
     if (next === 'lesson') setDestination(position ?? { sectionId: data.lesson.sections[0].id, ratio: 0 });
     setPage(next); history.pushState(null, '', next === 'lesson' ? '#/lesson' : '#/today');
     if (next === 'today') window.scrollTo(0, 0);
+    setTargetBlock(undefined);
   };
+  const followRecommendation = (next: MentorRecommendation) => {
+    if (next.action.kind === 'ask_mentor') { setMentor({ kind: 'ask', blockId: next.blockId }); return; }
+    const section = data.lesson.sections.find(section => section.blocks.some(block => block.id === next.blockId));
+    if (!section) return;
+    void learner.flushAll();
+    setDestination({ sectionId: section.id, ratio: 0 });
+    setTargetBlock(next.blockId);
+    setPage('lesson');
+    history.pushState(null, '', `#/lesson/${section.id}/${next.blockId}`);
+  };
+  const recommendedValue = recommendation?.blockId ? drafts[recommendation.blockId]?.saved : undefined;
+  const currentRecommendation = recommendation?.blockId && (
+    !data.lesson.sections.some(section => section.blocks.some(block => block.id === recommendation.blockId)) ||
+    (recommendation.action.kind === 'continue_task' && recommendedValue?.value === 'completed') ||
+    (recommendation.action.kind === 'review_evidence' && (!recommendedValue || recommendation.action.targetRef !== valueRef(recommendedValue)))
+  ) ? null : recommendation;
   const unsavedCount = Object.values(drafts).filter(d => !['idle', 'saved'].includes(d.status)).length;
   const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   return <GlossaryProvider catalog={data.glossary ?? emptyGlossary}><a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); const main = document.getElementById('main-content'); main?.focus({ preventScroll: true }); }}>К содержимому</a><div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
@@ -185,7 +231,10 @@ function ReadyApp({ data }: { data: Bootstrap }) {
       <div className="app-main"><header className="topbar"><div className="topbar-left">
         <button className="sidebar-toggle icon-button" aria-label={sidebarCollapsed ? 'Развернуть боковое меню' : 'Свернуть боковое меню'} title={sidebarCollapsed ? 'Развернуть боковое меню' : 'Свернуть боковое меню'} aria-expanded={!sidebarCollapsed} aria-controls="global-sidebar" onClick={() => setSidebarCollapsed(!sidebarCollapsed)}>{sidebarCollapsed ? <PanelLeftOpen size={20} aria-hidden="true" /> : <PanelLeftClose size={20} aria-hidden="true" />}</button>
         <button id="mobile-nav-toggle" className="mobile-menu icon-button" aria-label="Открыть меню" aria-expanded={menu} aria-controls="global-sidebar" onClick={() => setMenu(!menu)}><Menu size={20} aria-hidden="true" /></button><span className="breadcrumb">Лаборатория <span>/</span> <strong>{page === 'today' ? 'Сегодня' : 'Текущий урок'}</strong></span></div><div className="topbar-actions"><span className={`global-save ${unsavedCount ? 'pending' : ''}`} role="status">{unsavedCount ? `${unsavedCount} ${unsavedCount === 1 ? 'запись ожидает' : 'записей ожидают'} сохранения` : 'Данные на этом устройстве'}</span><button className="icon-button theme-toggle" aria-label={dark ? 'Включить светлую тему' : 'Включить тёмную тему'} title={dark ? 'Светлая тема' : 'Тёмная тема'} onClick={() => setTheme(dark ? 'light' : 'dark')}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button></div></header>
-      {data.contentWarning && <p className="content-warning" role="status">{data.contentWarning}</p>}{page === 'today' ? <Today lesson={data.lesson} position={position} drafts={drafts} learner={learner} openLesson={() => navigate('lesson')} /> : <Workspace key="workspace" lesson={data.lesson} learner={learner} drafts={drafts} initialPosition={destination} onPosition={setPosition} api={api} />}
+      {data.contentWarning && <p className="content-warning" role="status">{data.contentWarning}</p>}{page === 'today'
+        ? <Today lesson={data.lesson} position={position} drafts={drafts} learner={learner} openLesson={() => navigate('lesson')} recommendation={currentRecommendation} followRecommendation={followRecommendation} />
+        : <Workspace key={targetBlock ?? 'workspace'} lesson={data.lesson} learner={learner} drafts={drafts} initialPosition={destination} onPosition={setPosition} api={api} openMentor={setMentor} targetBlock={targetBlock} />}
+      {mentor && <MentorDialog mode={mentor} onClose={() => setMentor(null)} onRecommendation={setRecommendation} api={api} lesson={data.lesson} learner={learner} drafts={drafts} />}
       </div></div></GlossaryProvider>;
 }
 

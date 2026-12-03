@@ -1,10 +1,10 @@
 # Архитектура MVP
 
-Статус: архитектура одобрена пользователем с incremental implementation, 2 декабря 2026 года. Основание: [спецификация](../../agentic-engineering-lab-spec.md), особенно разделы 8–11. Ниже описана целевая MVP архитектура; текущая реализация ограничена S01.
+Пользователь одобрил поэтапную реализацию архитектуры 2 декабря 2026 года. Ниже описана целевая архитектура MVP. Реализация дошла до S02. [Спецификация, разделы 8–11](../../agentic-engineering-lab-spec.md).
 
-S01 использует React/Vite, Fastify и SQLite через встроенный `node:sqlite`, один origin в dev и production. `better-sqlite3` был испытан, но clean install потребовал отсутствующий Visual Studio C++ toolchain; решение пересмотрено в ADR-20. В S01 есть `schema_migrations`, installed `lessons`, `learner_values`, save history и `resume_positions`. Refinement добавляет только общий `glossary_entries` и архив `lesson_content_history` для безопасного исправления уже установленного текста. Полного competency/project/mentor schema и Content Publication subsystem пока нет. Для двух экранов достаточно hash navigation и CSS tokens; отдельный router и Tailwind pipeline пока не добавляются.
+React/Vite и Fastify работают с одного origin в dev и production. Сервер хранит данные через `node:sqlite`. Миграции S01 и refinement хранят установленный урок, архив редакций, каталог терминов, учебные записи с историей и позицию чтения. Для навигации приложение использует hash routes и общие CSS tokens для оформления. [ADR-20](decisions.md#adr-20-встроенный-sqlite-driver-вместо-внешнего-native-addon), [ADR-21](decisions.md#adr-21-ограниченное-исправление-installed-content).
 
-Ask Mentor является лёгким contextual prompt / optional Markdown feedback workflow. Versioned JSON protocol, atomic apply и authority rules относятся к отдельному Sync Learning State. Оба workflows реализуются позже S01. Private network, auth, Docker и backup/restore также остаются будущими slices.
+S02 добавляет запросы и обратную связь наставника. Ask Mentor готовит текстовый промпт и позволяет сохранить ответ. Sync Learning State проверяет версионированный JSON и применяет разрешённые изменения в SQLite-транзакции. Private network, auth, Docker и backup/restore остаются будущими slices. [ADR-23](decisions.md#adr-23-контракт-и-хранилище-s02).
 
 ## 1. Форма системы
 

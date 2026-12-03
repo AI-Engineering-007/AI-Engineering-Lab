@@ -1,6 +1,6 @@
 # UX concept
 
-Статус: UX одобрен пользователем с уточнениями ниже, 2 декабря 2026 года. Основание: [спецификация](../../agentic-engineering-lab-spec.md), разделы 2–5. Текущий implementation scope ограничен S01: Today и Learning Workspace. Остальные workflows остаются планом.
+Пользователь одобрил UX 2 декабря 2026 года. Реализованы Today, Learning Workspace и Mentor Exchange. Документ также описывает будущие сценарии. [Спецификация, разделы 2–5](../../agentic-engineering-lab-spec.md).
 
 ## Уточнение mentor workflows
 
@@ -8,7 +8,7 @@
 
 **Sync Learning State** служит для адаптации программы, content revisions, assessment proposals и next-action recommendations. Только этот workflow использует versioned JSON, schema export, strict validation, authority checks, privacy preview, idempotency и atomic apply. Существенные changes требуют отдельного consent.
 
-Реализация обоих mentor workflows относится к S02 и следующим slices. В S01 нет неработающих mentor buttons; пользователь пока сохраняет свои вопросы и полученные вне приложения ответы в заметках.
+В S02 кнопки обоих сценариев находятся в уроке. Под каждым учебным блоком есть отдельный вход в Ask Mentor. Sync показывает обратную связь и одно предлагаемое действие до применения. Today показывает цель, причину и ожидаемый результат рекомендации и открывает нужный блок. История остаётся в приложении.
 
 ## 1. Основной сценарий
 

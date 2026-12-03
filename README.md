@@ -1,6 +1,6 @@
 # Agentic Software Engineering Lab
 
-S01 реализует Today и Core Learning Workspace с одним полноценным уроком Brownfield Context Recovery. Учебные данные хранятся в SQLite на этом компьютере. Приложение рассчитано на одного пользователя и слушает только `127.0.0.1`.
+Лаборатория открывает урок Brownfield Context Recovery, сохраняет учебную работу и поддерживает ручной обмен с наставником в ChatGPT. Учебные данные хранятся в SQLite на этом компьютере. Приложение рассчитано на одного пользователя и слушает только `127.0.0.1`.
 
 [Оглавление документации](docs/README.md) разделяет действующие product/architecture документы, implementation plan и историю этапов.
 
@@ -62,6 +62,13 @@ Database, WAL files, `server.lock`, `.env`, test data и build output исклю
 - Light/dark themes, responsive layout, mobile menu/section select, focus states и skip link доступны с первой версии.
 - На desktop кнопка в верхней панели сворачивает боковое меню до иконок и разворачивает его обратно. Выбор сохраняется в этом браузере; mobile использует отдельное раскрываемое меню с полными подписями.
 
+## Обмен с наставником
+
+- **Спросить наставника.** Открой форму в уроке или под учебным блоком, задай вопрос и подготовь промпт. Скопируй его в ChatGPT. Обычный текст или Markdown ответа можно сохранить в истории этого урока или блока.
+- **Синхронизация обучения.** Выбери урок или блок, просмотри учебный контекст и скопируй пакет либо скачай готовый промпт. Отдельно доступны JSON контекста и схема ответа. Вставь ответ или открой JSON-файл, просмотри предложения и нажми «Применить предложения». История хранит экспорт и квитанцию. Если наставник предложил следующее действие, оно появится на экране «Сегодня».
+- Личные записи и сводка проекта включаются по выбору. Приложение сохраняет именно отфильтрованный контекст. Сверь промпт перед переносом в чат, особенно если добавил подробности в сам вопрос.
+- Если после экспорта изменились учебные данные, подготовь свежий пакет. Текст устаревшего ответа можно отдельно сохранить в истории. Повтор принятого JSON показывает ту же квитанцию.
+
 Fresh state соответствует разделу 12 specification: recovery lesson активен, получение сводки уже `in_progress`, реальная сводка/evidence ещё не предоставлены. Остальные практические задачи не начаты, собственные поля пусты. Problem Framing остаётся paused без придуманных материалов. Отметка задания не присваивает уровень компетенции.
 
 `agentic-engineering-lab-v1.1.html` сохранён как read-only reference. Найдено 20 уроков, но embedded learner progress отсутствует; browser storage не исследовался. Подробнее: [reference review](docs/history/discovery/reference-review.md).
@@ -86,19 +93,17 @@ npx playwright install chromium
 
 `npm run verify` последовательно запускает полный набор. HTML report находится в `playwright-report/`, traces при ошибках в `test-results/`. Screenshots сценария сохраняются в `docs/history/s01/screenshots/`; это реальные captures запущенного приложения с пустыми либо явно тестовыми данными, а не mock screens.
 
-Исходная проверка: [S01 verification](docs/history/s01/s01-verification.md). Текущие изменения и проверки: [S01 refinement](docs/history/s01/s01-refinement.md). Правила учебного материала: [Content Design Guidelines](docs/product/content-guidelines.md).
+Результаты S02, снимки интерфейса и сценарий учебной сессии M1 описаны в [отчёте S02](docs/history/s02/s02-verification.md). Историю S01 и правила подготовки материалов можно найти в [оглавлении документации](docs/README.md).
 
 ## Security boundary
 
-S01 ограничен loopback. Write requests требуют допустимые Host/Origin, JSON, CSRF token и ограниченный размер. Сервер не доверяет proxy headers, не принимает произвольные fields/paths/commands и не пишет learner text в технический лог. Learner writes используют row versions, mutation IDs и SQL transaction с history. Выбранные библиотеки не вызывают LLM или project repositories.
+Сервер слушает loopback. Запросы записи проверяют Host/Origin, CSRF, JSON и лимиты размера. Сохранение учебной записи использует версию строки, идентификатор изменения и SQLite-транзакцию с историей. Приложение не обращается к ChatGPT и внешним репозиториям.
 
 Markdown отображается с отключённым raw HTML и опасными URL schemes. Examples не исполняются; user text остаётся текстом. Production использует строгую CSP без inline scripts. Vite dev mode разрешает необходимый для HMR inline runtime, но закрывает `.env`, database/test directories и Git metadata от file serving.
 
-## Границы S01
+## Границы S02
 
-Ask Mentor и Sync Learning State пока описаны только в UX/plan. Ask Mentor будет поддерживать copy-ready prompt и optional Markdown feedback без JSON. Sync отдельно получит structured validation, authority, privacy, idempotency и atomic apply. Неработающих кнопок этих функций в приложении нет.
-
-Competency Map, formal assessment, Knowledge Base search, Projects management, content publication/import, capacity adaptation, private network access, Docker и automatic backup/restore не реализованы. Evidence в S01 собирается как текст и references в learner note; это ещё не отдельная система evidence links или подтверждения компетенции. S02–S10 ждут отдельного одобрения после оценки S01.
+Sync поддерживает `feedback.add` и одну рекомендацию по текущему уроку. Оценка компетенций, публикация уроков, смена проекта, настройка нагрузки, сетевой доступ и автоматический backup/restore относятся к последующим slices. Материалы проверки пока хранятся как учебные записи.
 
 ## Короткая ручная приёмка
 
@@ -109,4 +114,4 @@ Competency Map, formal assessment, Knowledge Base search, Projects management, c
 5. Открой этот ответ в двух вкладках. Измени его сначала в одной, затем в другой и проверь явный conflict review.
 6. Проверь чтение на узком экране и с клавиатуры. Оцени, достаточно ли теории и понятно ли ближайшее действие.
 
-После этой оценки выбирается дальнейшая работа. Текущая реализация останавливается на S01.
+Проверка с реальным ответом наставника описана в [сценарии M1](docs/history/s02/s02-verification.md#сессия-m1).

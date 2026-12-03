@@ -312,3 +312,58 @@ textarea:focus { border-color: var(--accent); }
   .learning-callout { padding: 16px; }
   .content-warning { margin: 12px 18px; }
 }
+
+.lesson-mentor-actions, .mentor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lesson-mentor-actions { margin: 16px 0 0; }
+.next-step > div:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+.lesson-mentor-actions button, .mentor-actions button, .block-mentor { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.content-block { scroll-margin-top: 85px; }
+.block-mentor { margin-top: 4px; font-size: .8125rem; }
+.mentor-dialog {
+  width: min(660px, calc(100vw - 28px)); max-width: none; max-height: calc(100dvh - 40px);
+  overflow: hidden; padding: 0; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 24px 80px #10212744;
+}
+.mentor-dialog[open] { display: flex; flex-direction: column; }
+.mentor-dialog::backdrop { background: #0c202966; }
+.mentor-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 10px 26px 24px; }
+.mentor-dialog fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.mentor-dialog h3 { font-size: 1.075rem; }
+.mentor-dialog h4 { margin: 12px 0 6px; font-size: .95rem; }
+.mentor-dialog p { margin: 8px 0 14px; }
+.mentor-dialog :is(p, dd, li, summary, code, h4) { overflow-wrap: anywhere; }
+.mentor-heading { display: flex; flex-shrink: 0; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 26px; border-bottom: 1px solid var(--border); }
+.mentor-heading h2 { margin: 0; font-size: 1.55rem; }
+.mentor-heading button { flex-shrink: 0; }
+.mentor-dialog .mentor-scope { color: var(--accent); font-weight: 650; }
+.mentor-field { display: grid; gap: 4px; margin: 12px 0; font-size: .9rem; font-weight: 650; }
+.mentor-field :is(textarea, select, input) { font-weight: 400; }
+.mentor-field input { width: 100%; }
+.mentor-field select { min-width: 0; }
+.mentor-dialog textarea { min-height: 0; padding: 9px 12px; }
+.mentor-dialog textarea[readonly], .mentor-dialog .mentor-json, .mentor-dialog pre { background: var(--subtle); font: .85rem/1.6 Consolas, monospace; }
+.mentor-dialog textarea[readonly] { margin-top: 10px; }
+.mentor-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; max-height: 360px; overflow: auto; }
+.mentor-disclosure, .mentor-history-entry { margin: 10px 0; border-top: 1px solid var(--border); }
+.mentor-disclosure > summary, .mentor-history-entry > summary { cursor: pointer; min-height: 42px; padding: 9px 0; font-size: .9rem; font-weight: 600; color: var(--accent); }
+.mentor-check { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.mentor-check input { width: 17px; height: 17px; accent-color: var(--accent); }
+.mentor-section { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 16px; }
+.mentor-actions { margin: 9px 0; }
+.mentor-review { border: 1px solid var(--border); background: var(--subtle); border-radius: 8px; padding: 12px 15px; margin: 14px 0; }
+.mentor-review > :first-child { margin-top: 0; }
+.mentor-review > :last-child { margin-bottom: 0; }
+.mentor-action-summary { background: var(--accent-soft); border: 1px solid var(--accent-border); border-radius: 8px; padding: 0 12px; }
+.mentor-action-summary dl { margin: 8px 0 12px; font-size: .9rem; }
+.mentor-action-summary dt { font-weight: 650; }
+.mentor-action-summary dd { margin: 0 0 6px; }
+.mentor-error { color: var(--warning); background: var(--warning-soft); border-radius: 8px; padding: 10px 12px; }
+.mentor-raw-download { display: block; }
+@media (max-width: 700px) {
+  .mentor-dialog { max-height: calc(100dvh - 28px); }
+  .mentor-body { padding: 8px 16px 18px; }
+  .mentor-heading { padding: 6px 16px; }
+  .mentor-heading h2 { font-size: 1.3rem; }
+  .mentor-actions > button:not(.text-button) { width: 100%; }
+  .lesson-mentor-actions button { padding: 7px 10px; }
+}

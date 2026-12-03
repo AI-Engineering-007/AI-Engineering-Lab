@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { MentorRecommendation } from './mentor.js';
 
 const text = z.string().min(1);
 const explanation = z.object({ id: text, type: z.literal('explanation'), markdown: text }).strict();
@@ -59,7 +60,7 @@ export type Block = z.infer<typeof blockSchema>;
 export type TaskStatus = 'not_started' | 'in_progress' | 'completed';
 export type LearnerValue = { key: string; kind: 'text' | 'task'; value: string; rowVersion: number; updatedAt: string | null; contentRevision?: string };
 export type Position = { sectionId: string; ratio: number };
-export type Bootstrap = { lesson: Lesson; glossary: GlossaryCatalog; contentWarning?: string; values: Record<string, LearnerValue>; position: Position | null; csrfToken: string };
+export type Bootstrap = { lesson: Lesson; glossary: GlossaryCatalog; contentWarning?: string; values: Record<string, LearnerValue>; position: Position | null; recommendation: MentorRecommendation | null; csrfToken: string };
 
 export const saveValueSchema = z.object({
   key: z.string().min(1).max(100), value: z.string().max(50_000),

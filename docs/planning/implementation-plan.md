@@ -1,12 +1,12 @@
 # План реализации
 
-Статус: архитектура и core product decisions одобрены пользователем 2 декабря 2026 года с уточнениями. Предварительная пользовательская оценка S01 проведена; полная образовательная приёмка ещё не завершена. Разрешён только UX & Content Refinement S01; после отчёта нужно остановиться. Исходная проверка записана в [S01 verification](../history/s01/s01-verification.md), текущая в [S01 refinement](../history/s01/s01-refinement.md).
+Архитектура и продуктовые решения одобрены пользователем 2 декабря 2026 года. S01 и UX & Content Refinement технически завершены. Пользователь разрешил S02. Контрольная точка после S02 включает отчёт и сценарий ручной проверки M1. Полная образовательная приёмка S01 остаётся открытой. [Проверка S01](../history/s01/s01-verification.md), [S01 refinement](../history/s01/s01-refinement.md).
 
 ## Ограничение текущего implementation scope
 
 Extensibility задаёт границы, но не требует заранее создавать весь domain model. В S01 нужны installed lesson, learner values с versioned saves, reading position и только обслуживающий их API. Tables, endpoints и инфраструктура S02–S10 добавляются, когда их потребует соответствующий пользовательский сценарий.
 
-Сначала достигается реальная учебная польза: self-contained lesson, читаемый workspace, own answers/notes/task states и resume. Ask Mentor и Sync Learning State сейчас уточняются в документах, но не реализуются. Legacy HTML используется read-only как источник материала; dedicated migration subsystem не входит в scope без реальных переносимых данных и доказанной потребности.
+S01 даёт самодостаточный урок и сохраняет ответы, заметки, статусы задач и позицию чтения. S02 добавляет Ask Mentor и Sync Learning State с обратной связью и рекомендацией. Legacy HTML используется как источник материалов для чтения.
 
 Источники: [спецификация](../../agentic-engineering-lab-spec.md), [product review](../history/discovery/product-review.md), [architecture](../architecture/architecture.md), [domain model](../architecture/domain-model.md), [UX](../product/ux-design.md), [decisions](../architecture/decisions.md).
 
@@ -18,9 +18,7 @@ Extensibility задаёт границы, но не требует заране
 
 Необходимые security и data integrity правила появляются вместе с первой затрагиваемой функцией. Они не откладываются до S09. LAN доступ не включается до готовности соответствующего access control.
 
-Предлагаемые будущие команды: `npm ci`, `npm run dev`, `npm run build`, `npm start`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:e2e`. Их нужно создать и подтвердить в README. Сейчас `package.json` отсутствует.
-
-При реализации создать `AGENTS.md` с командами, границами внешних проектов, правилами content/state integrity и проверок. Этот planning task не создаёт его вместо запрошенных шести документов.
+Команды запуска и проверок заданы в [README](../../README.md). Рабочие правила описаны в [AGENTS.md](../../AGENTS.md).
 
 ## 2. S01: вернуться к уроку и сохранить собственную работу
 
@@ -41,7 +39,7 @@ Verification: smoke и clean npm ci на целевой Windows; migration/seed 
 
 ### S01 UX & Content Refinement
 
-Текущий разрешённый объём не включает S02. Правила авторинга зафиксированы в [Content Design Guidelines](../product/content-guidelines.md) и связаны с AGENTS.md.
+Правила авторинга зафиксированы в [Content Design Guidelines](../product/content-guidelines.md).
 
 | Изменение | Критерий приёмки | Проверка |
 | --- | --- | --- |
@@ -70,6 +68,8 @@ Acceptance criteria:
 Verification: Ask Mentor prompt и сохранение Markdown проходят отдельный E2E без structured import. Для Sync generated schema и fixtures проходят contract tests; parser/schema mismatch отклоняется; exact retry, тот же ID с другим payload, consumed request с новым response ID; forced error перед commit оставляет прежнее состояние. E2E включает export с redaction, valid import, reimport и stale после нового learner answer. XSS Markdown, `javascript:` links и HTML не исполняются. Реальный external API в автоматических tests не используется.
 
 **Milestone M1:** usable end-to-end loop Today → lesson → own work → export/import feedback → next action с реальным хранением. Это первый момент для проверки учебной пользы на реальной сессии.
+
+Результаты технической проверки и сценарий реальной сессии описаны в [отчёте S02](../history/s02/s02-verification.md).
 
 ## 4. S03: принять адаптацию контента без потери ответов
 

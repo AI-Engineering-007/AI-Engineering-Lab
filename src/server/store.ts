@@ -4,10 +4,10 @@ import { mkdirSync, openSync, readFileSync, unlinkSync, writeFileSync, closeSync
 import { join, resolve } from 'node:path';
 import { glossaryCatalogSchema, glossaryTermSchema, initialValues, lessonSchema, type GlossaryCatalog, type LearnerValue, type Lesson, type Position } from '../shared/model.js';
 import { contentHash, refineRecoveryContent, type InstalledContent } from './content-refinement.js';
+import { mentorMigration, MentorStore } from './mentor.js';
+import { StoreError } from './store-error.js';
 
-export class StoreError extends Error {
-  constructor(public status: number, public code: string, message: string, public current?: LearnerValue) { super(message); }
-}
+export { StoreError };
 
 const migration = `
 CREATE TABLE lessons (
@@ -71,6 +71,7 @@ export class Store {
   readonly lesson: Lesson;
   readonly glossary: GlossaryCatalog;
   readonly contentWarning?: string;
+  readonly mentor: MentorStore;
   private closed = false;
 
   constructor(directory: string, seedPath = resolve('content/seed/brownfield-context-recovery.json')) {
@@ -85,7 +86,7 @@ export class Store {
       this.db.exec('PRAGMA busy_timeout = 1500');
       this.db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, checksum TEXT NOT NULL)');
       const versions = this.db.prepare('SELECT version, checksum FROM schema_migrations').all() as { version: number; checksum: string }[];
-      if (versions.some(v => v.version > 2)) throw new Error('Database создана более новой версией приложения; запись запрещена.');
+      if (versions.some(v => v.version > 3)) throw new Error('Database создана более новой версией приложения; запись запрещена.');
       if (versions.some(v => v.version === 1 && v.checksum !== sha(migration))) throw new Error('Checksum migration не совпадает.');
       if (!versions.some(v => v.version === 1)) this.transact(() => {
         this.db.exec(migration);
@@ -95,6 +96,12 @@ export class Store {
       if (!versions.some(v => v.version === 2)) this.transact(() => {
         this.db.exec(refinementMigration);
         this.db.prepare('INSERT INTO schema_migrations VALUES (2, ?)').run(sha(refinementMigration));
+      });
+      if (versions.some(v => v.version === 3 && v.checksum !== sha(mentorMigration))) throw new Error('Checksum migration не совпадает.');
+      if (!versions.some(v => v.version === 3)) this.transact(() => {
+        this.db.exec(mentorMigration);
+        this.db.prepare('INSERT INTO mentor_workspace VALUES (1, ?, 0)').run(randomUUID());
+        this.db.prepare('INSERT INTO schema_migrations VALUES (3, ?)').run(sha(mentorMigration));
       });
       const needsCatalog = this.db.prepare('SELECT count(*) AS count FROM glossary_entries').get()?.count === 0;
       const catalog = needsCatalog ? glossaryCatalogSchema.parse(JSON.parse(readFileSync(resolve('content/seed/glossary.json'), 'utf8'))) : undefined;
@@ -128,6 +135,7 @@ export class Store {
         if (allowed.get(value.key) !== value.kind || (value.kind === 'task' && !['not_started', 'in_progress', 'completed'].includes(value.value))) throw new Error('Некорректное learner state.');
       }
       if (Object.keys(this.values()).length !== allowed.size) throw new Error('Learner state неполон.');
+      this.mentor = new MentorStore(this.db, operation => this.transact(operation), this.lesson, this.glossary, () => this.values());
     } catch (error) {
       this.db?.close();
       this.releaseLock();
