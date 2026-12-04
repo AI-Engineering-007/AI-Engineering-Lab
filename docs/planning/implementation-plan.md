@@ -35,7 +35,7 @@ Acceptance criteria:
 - Autosave различает pending, saved и failed. Конкурирующая запись получает конфликт и не перетирает текст.
 - Default bind loopback; Host/Origin checks, JSON mutations, CSRF, safe Markdown и body limits работают с первой версии. Non-loopback mode пока закрыт.
 
-Verification: smoke и clean npm ci на целевой Windows; migration/seed integration на временном data directory; два клиента с конфликтующими row versions; E2E Today → lesson → answer/task → reload → server restart. Проверить, что task status не создаёт assessment. Повторный запуск seed не меняет сохранённый ответ. Запустить typecheck, lint и production build. По результату native-install failure S01 использует встроенный node:sqlite, см. ADR-20.
+Verification: smoke и clean npm ci на целевой Windows; migration/seed integration на временном data directory; два клиента с конфликтующими row versions; E2E Today → lesson → answer/task → reload → server restart. Повторный запуск seed не меняет сохранённый ответ. Запустить typecheck, lint и production build. По результату native-install failure S01 использует встроенный node:sqlite, см. ADR-20.
 
 ### S01 UX & Content Refinement
 
@@ -125,6 +125,8 @@ Acceptance criteria:
 Verification: integration сохранения и связей, missing refs, отсутствие побочных файловых/сетевых вызовов при создании path/reference; E2E exercise → evidence → competency detail → scoped export. Проверить, что добавление evidence не повышает level само по себе.
 
 ## 7. S06: принять оценку и управлять существенными изменениями
+
+Отложенный этап. Границы применения требований к оценке уточнены в ENGI-6, см. [раздел 7 спецификации](../../agentic-engineering-lab-spec.md#7-evidence-based-hybrid-assessment).
 
 **Пользовательский результат:** карта показывает реальные основания; пользователь отдельно решает, принять ли assessment или смену active project.
 
@@ -224,7 +226,7 @@ Domain document описывает целевой `mentor-response/1`. До по
 | 1 | S01, S10 | Fresh install smoke, seed integration, documented commands. |
 | 2 | S01, S04 | E2E theory/glossary/answer/task/position и server restart. |
 | 3 | S07 | Authored capacity variants; absent-summary negative scenario. |
-| 4 | S05, S06 | Project note/evidence links, отсутствие автоматической оценки. |
+| 4 | S05 | Project note/evidence links. |
 | 5 | S02 | Block question, exact schema, redaction в обоих formats, copy/download. |
 | 6 | S02, S03 | Valid import, content/next action, visible rationale, exact retry. |
 | 7 | S06 | Mixed import, separate Accept/Reject, protected learner data. |

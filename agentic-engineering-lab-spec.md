@@ -47,7 +47,7 @@ Status: agreed direction, proposed MVP implementation baseline. Language of this
 - На desktop — удобная навигация по разделам и основная область чтения; на mobile — сворачиваемая навигация.
 - Автосохранение черновиков, статуса заданий, ответов, заметок, текущего раздела. Показывать состояние сохранения и ошибки.
 - Контекстный Ask Mentor из урока или конкретного блока: формирует пакет с выбранным фрагментом и вопросом.
-- Практические задания содержат цель, действие, ожидаемый артефакт и критерии проверки. Отметка выполнения не равна оценке компетенции.
+- Практические задания содержат цель, действие, ожидаемый артефакт и критерии проверки.
 - Интервью-вопросы имеют редактируемое поле собственного ответа и место для обратной связи.
 
 ### Competency Map
@@ -58,7 +58,6 @@ Status: agreed direction, proposed MVP implementation baseline. Language of this
 - Поиск по терминам, концепциям, материалам; связь с уроком-источником.
 - Inline glossary: короткое определение по клику/фокусу, раскрытие полной карточки доступно с клавиатуры и touch.
 - Термин: оригинал, расшифровка (если аббревиатура), перевод или объяснение, контекст, английский пример, связанные концепции и источник при наличии.
-- Отдельно различать «знаком с термином» и подтверждённую компетенцию.
 
 ### Projects & Evidence
 - Проект: имя, цель, состояние, опциональный путь или ссылка, последняя известная сводка, незавершённые вопросы. Не сканировать проекты без явного запроса.
@@ -109,6 +108,8 @@ Security (prompt injection, sandboxing, permissions, secrets); Reliability (fail
 Эта модель — внутренний учебный ориентир, не отраслевой стандарт. Зависимости между навыками могут добавляться явно и с объяснением; не строить искусственный жёсткий граф всех уроков. Состав карты меняется только с согласия пользователя.
 
 ## 7. Evidence-based Hybrid Assessment
+
+Статус на 4 декабря 2026 года, ENGI-6: процесс оценки компетенций отложен до отдельной работы над S06. Этот раздел описывает будущую функцию. Текущие уроки, интерфейс обучения и обычные отчёты сосредоточены на учебной цели, действии и результате; пояснения о присвоении уровня в них исключены из scope. К требованиям ниже возвращаемся при разработке самой оценки.
 
 Levels: `not_assessed` (данных недостаточно), `awareness` (понимает проблему и термин), `understanding` (объясняет принцип, ограничения и пример), `application` (самостоятельно применяет в реальной задаче), `mastery` (проектирует, сравнивает, улучшает, способен объяснить другим).
 
@@ -163,7 +164,7 @@ MVP is complete when these user-observable scenarios pass, not when screens mere
 1. Fresh install launches from documented commands; Today displays the known active recovery lesson or clear empty state, no invented achievements.
 2. User opens lesson, reads theory, expands glossary, changes sections freely, writes an interview answer and completes a task. After reload/restart, response, task and position persist.
 3. User chooses a short session and receives its defined small step or an honest empty state; no arbitrary fabricated adaptation.
-4. User adds a project note and evidence and can trace them to competency/task. Completing a task does not change assessed level.
+4. User adds a project note and evidence and can trace them to competency/task.
 5. User exports context with a block-specific question, sees included data, copies/downloads it, and can omit private fields. Export includes actual schema and instructions for mentor response.
 6. Import of valid response adds feedback and permitted content/next-action change; history and rationale visible. Reimport of the same response does not duplicate changes.
 7. Assessment proposal and project change are pending until individually confirmed; refusal leaves prior state intact. Routines cannot overwrite learner answers or delete evidence.
@@ -179,7 +180,7 @@ Do not generate 20 lessons as a prerequisite to launch. Seed a useful active les
 
 Known facts from user: Job Search Workbench prototype was tried on two vacancies and provided no added value; existing Job-search app already works. HetmanInvest has a working investor cabinet, incomplete SDD documentation and approximately 30 unread agent messages at time of discussion; recovering context is the current blocker. User manually prepares broker/tax data in Google Sheets; tax feature scope and existing specification coverage are not established. DragonTale exists but is not selected for current practice. HetmanInvest is the provisional active learning project, not a confirmed long-term commitment. Do not invent report results or verify repositories by assertion.
 
-Initial active lesson: **Brownfield Context Recovery** (Context Engineering). Previous **Problem Framing & Scope Definition** is paused, not passed. No competency level inferred. Previous lessons/progress not represented unless original HTML or explicit user evidence is provided. If original data later becomes available, import with preview and preservation of IDs/notes; never silently replace progress.
+Initial active lesson: **Brownfield Context Recovery** (Context Engineering). Previous **Problem Framing & Scope Definition** is paused, not passed. Previous lessons/progress not represented unless original HTML or explicit user evidence is provided. If original data later becomes available, import with preview and preservation of IDs/notes; never silently replace progress.
 
 ### Seed lesson content brief
 
