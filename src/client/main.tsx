@@ -78,7 +78,7 @@ function Today({ lesson, position, drafts, learner, openLesson, recommendation, 
           <p className="step-outcome"><strong>Цель.</strong> <GlossaryText>{recommendation.action.objective}</GlossaryText></p>
           <p><strong>Почему сейчас.</strong> <GlossaryText>{recommendation.action.reason}</GlossaryText></p>
           <p className="step-outcome"><strong>Ожидаемый результат.</strong> <GlossaryText>{recommendation.action.expectedResult}</GlossaryText></p>
-        </> : <p className="step-outcome"><GlossaryText>{nextTask?.type === 'exercise' ? `Ожидаемый результат: ${nextTask.artifact}` : 'Вернись к ответам, рефлексии и материалам проверки. Отметки заданий не присваивают оценку компетенции.'}</GlossaryText></p>}</div>
+        </> : <p className="step-outcome"><GlossaryText>{nextTask?.type === 'exercise' ? `Ожидаемый результат: ${nextTask.artifact}` : 'Вернись к ответам, рефлексии и материалам проверки.'}</GlossaryText></p>}</div>
         <span className="state-badge">{recommendation ? 'Совет наставника' : nextTask ? drafts[nextTask.id].text === 'in_progress' ? 'В работе' : 'Не начато' : 'Задания отмечены'}</span>
       </section>
       <div className="today-continue">
@@ -134,7 +134,7 @@ function Workspace({ lesson, learner, drafts, initialPosition, onPosition, api, 
 
   const jump = (id: string) => { document.getElementById(id)?.scrollIntoView({ behavior: 'instant', block: 'start' }); setCurrent(id); };
   return <div className="workspace-layout">
-    <aside className="lesson-outline" aria-label="Оглавление урока"><span className="kicker">В этом уроке</span><nav>{lesson.sections.map(section => <a key={section.id} href={`#/lesson/${section.id}`} aria-current={current === section.id ? 'location' : undefined} onClick={event => { event.preventDefault(); jump(section.id); }}>{section.title}</a>)}</nav><div className="outline-note"><ShieldCheck size={17} aria-hidden="true" /><p>Отметка задания сохраняет выполнение. Оценка компетенции остаётся отдельным решением.</p></div></aside>
+    <aside className="lesson-outline" aria-label="Оглавление урока"><span className="kicker">В этом уроке</span><nav>{lesson.sections.map(section => <a key={section.id} href={`#/lesson/${section.id}`} aria-current={current === section.id ? 'location' : undefined} onClick={event => { event.preventDefault(); jump(section.id); }}>{section.title}</a>)}</nav></aside>
     <main className="lesson-reader" id="main-content" tabIndex={-1}>
       <div className="mobile-outline"><label htmlFor="section-select">Раздел урока</label><select id="section-select" value={current} onChange={event => jump(event.target.value)}>{lesson.sections.map(s => <option value={s.id} key={s.id}>{s.title}</option>)}</select></div>
       <header className="lesson-header"><span className="track-label">Компетенция: <GlossaryTerm id="context-engineering">Context Engineering</GlossaryTerm></span><h1>{lesson.title}</h1><p className="lesson-lead">{lesson.subtitle}</p><p className="lesson-revision">Версия контента: <code>{lesson.revision}</code></p><div className="learning-objective"><span className="kicker">Учебная цель</span><p>{lesson.objective}</p></div><details className="career"><summary>Как это связано с работой и интервью</summary><Prose>{lesson.careerRelevance}</Prose><ul>{lesson.outcomes.map(outcome => <li key={outcome}><GlossaryText>{outcome}</GlossaryText></li>)}</ul></details></header>

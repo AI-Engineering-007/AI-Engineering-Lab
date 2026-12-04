@@ -4,13 +4,15 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/server/store';
-import { contentHash, originalRecoveryHash, refinedRecoveryHash, trialRecoveryHash, trialRecoveryRevision } from '../src/server/content-refinement';
+import { contentHash, currentRecoveryHash, currentRecoveryRevision, originalRecoveryHash, refinedRecoveryHash, trialRecoveryHash } from '../src/server/content-refinement';
 import { removeTestDirectory, testDirectory } from './helpers';
 
 const opened: Store[] = [];
 const directories: string[] = [];
 const legacyPath = resolve('tests/fixtures/brownfield-context-recovery-1.json');
 const revision3Path = resolve('tests/fixtures/brownfield-context-recovery-3.json');
+const revision4Path = resolve('tests/fixtures/brownfield-context-recovery-4.json');
+const assessmentCaveat = 'Отметка задания сама по себе уровень компетенции не меняет.';
 const newField = 'transfer-retry-answer';
 const tables = ['learner_values', 'learner_value_history', 'resume_positions', 'mentor_feedback'];
 // Rows that existed before the upgrade; the new empty field is checked separately.
@@ -30,10 +32,11 @@ function installed(seed = legacyPath, sectionId = 'core-concepts') {
 }
 
 describe('reviewed Brownfield Context Recovery releases', () => {
-  it('pins the known installed revisions and the accepted trial revision', () => {
+  it('pins the known installed revisions and the current revision', () => {
     expect(contentHash(JSON.stringify(JSON.parse(readFileSync(legacyPath, 'utf8'))))).toBe(originalRecoveryHash);
     expect(contentHash(JSON.stringify(JSON.parse(readFileSync(revision3Path, 'utf8'))))).toBe(refinedRecoveryHash);
-    expect(contentHash(JSON.stringify(JSON.parse(readFileSync('content/seed/brownfield-context-recovery.json', 'utf8'))))).toBe(trialRecoveryHash);
+    expect(contentHash(JSON.stringify(JSON.parse(readFileSync(revision4Path, 'utf8'))))).toBe(trialRecoveryHash);
+    expect(contentHash(JSON.stringify(JSON.parse(readFileSync('content/seed/brownfield-context-recovery.json', 'utf8'))))).toBe(currentRecoveryHash);
   });
   it('upgrades an installed revision 3 with mentor history, keeps every existing row and adds one empty field', () => {
     const { directory, request } = installed(revision3Path, 'orientation');
@@ -44,12 +47,12 @@ describe('reviewed Brownfield Context Recovery releases', () => {
     const before = learnerSnapshot(db); db.close();
 
     const upgraded = new Store(directory); opened.push(upgraded);
-    expect(upgraded.lesson.revision).toBe(trialRecoveryRevision);
+    expect(upgraded.lesson.revision).toBe(currentRecoveryRevision);
     expect(upgraded.contentWarning).toBeUndefined();
     const check = new DatabaseSync(join(directory, 'lab.sqlite'));
     expect(learnerSnapshot(check)).toBe(before);
     expect(check.prepare('SELECT revision, hash FROM lesson_content_history').all()).toEqual([{ revision: 'brownfield-context-recovery-3', hash: refinedRecoveryHash }]);
-    expect(upgraded.values()[newField]).toMatchObject({ value: '', rowVersion: 0, updatedAt: null, contentRevision: trialRecoveryRevision });
+    expect(upgraded.values()[newField]).toMatchObject({ value: '', rowVersion: 0, updatedAt: null, contentRevision: currentRecoveryRevision });
     expect(upgraded.values()['interview-answer']).toMatchObject({ value: request.value, contentRevision: 'brownfield-context-recovery-3' });
     expect(upgraded.mentor.history().feedback.map(r => r.id)).toEqual([record.id]);
     expect(upgraded.position()).toEqual({ sectionId: 'orientation', ratio: .42 });
@@ -66,6 +69,44 @@ describe('reviewed Brownfield Context Recovery releases', () => {
     expect(checkAgain.prepare('SELECT count(*) AS count FROM lesson_content_history').get()!.count).toBe(1);
     checkAgain.close();
   });
+  it('upgrades an installed revision 4 in place: no new fields, every learner row and mentor record kept, the caveat gone', () => {
+    const { directory, request } = installed(revision4Path, 'assessment');
+    // Revision 4 already has the transfer question; its answer must survive as any other answer.
+    // The store opens with the revision 4 seed, so this start does not upgrade yet.
+    const trial = new Store(directory, revision4Path); opened.push(trial);
+    const transfer = trial.save({ key: newField, value: 'Fixture transfer answer on revision 4', expectedVersion: 0, mutationId: randomUUID() });
+    trial.close();
+    const db = new DatabaseSync(join(directory, 'lab.sqlite'));
+    expect(db.prepare('SELECT revision FROM lessons').get()!.revision).toBe('brownfield-context-recovery-4');
+    expect(db.prepare('SELECT document FROM lessons').get()!.document).toContain(assessmentCaveat);
+    const record = { id: randomUUID(), source: 'ask', scope: 'block:mastery-criteria', question: 'Fixture question', markdown: 'Fixture mentor answer', createdAt: '2026-12-04T08:00:00.000Z', contentRevision: 'brownfield-context-recovery-4' };
+    db.prepare('INSERT INTO mentor_feedback VALUES (?, ?, ?, NULL)').run(record.id, 'd'.repeat(64), JSON.stringify(record));
+    // Every learner table, the transfer answer included, stays byte for byte.
+    const snapshot = (check: DatabaseSync) => JSON.stringify(tables.map(table => check.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()));
+    const before = snapshot(db); db.close();
+
+    const upgraded = new Store(directory); opened.push(upgraded);
+    expect(upgraded.lesson.revision).toBe(currentRecoveryRevision);
+    expect(upgraded.contentWarning).toBeUndefined();
+    expect(JSON.stringify(upgraded.lesson)).not.toContain(assessmentCaveat);
+    const check = new DatabaseSync(join(directory, 'lab.sqlite'));
+    expect(snapshot(check)).toBe(before);
+    expect(check.prepare('SELECT revision, hash FROM lesson_content_history').all()).toEqual([{ revision: 'brownfield-context-recovery-4', hash: trialRecoveryHash }]);
+    expect(upgraded.values()['interview-answer']).toMatchObject({ value: request.value, contentRevision: 'brownfield-context-recovery-4' });
+    expect(upgraded.values()[newField]).toEqual(transfer);
+    expect(upgraded.values()['write-handoff'].value).toBe('completed');
+    expect(upgraded.mentor.history().feedback.map(r => r.id)).toEqual([record.id]);
+    expect(upgraded.position()).toEqual({ sectionId: 'assessment', ratio: .42 });
+    check.close(); upgraded.close();
+
+    // A second start applies nothing.
+    const again = new Store(directory); opened.push(again);
+    expect(again.contentWarning).toBeUndefined();
+    const checkAgain = new DatabaseSync(join(directory, 'lab.sqlite'));
+    expect(snapshot(checkAgain)).toBe(before);
+    expect(checkAgain.prepare('SELECT count(*) AS count FROM lesson_content_history').get()!.count).toBe(1);
+    checkAgain.close();
+  });
   it('upgrades a schema-v1 installation and preserves every learner row and old receipt byte for byte', () => {
     const { directory, request } = installed();
     const db = new DatabaseSync(join(directory, 'lab.sqlite'));
@@ -76,7 +117,7 @@ describe('reviewed Brownfield Context Recovery releases', () => {
     db.prepare('UPDATE learner_value_history SET response_json=? WHERE mutation_id=?').run(JSON.stringify(legacyReceipt), request.mutationId);
     const before = learnerSnapshot(db); db.close();
     const upgraded = new Store(directory); opened.push(upgraded);
-    expect(upgraded.lesson.revision).toBe(trialRecoveryRevision);
+    expect(upgraded.lesson.revision).toBe(currentRecoveryRevision);
     expect(upgraded.contentWarning).toBeUndefined();
     const check = new DatabaseSync(join(directory, 'lab.sqlite'));
     expect(learnerSnapshot(check)).toBe(before);
@@ -90,7 +131,7 @@ describe('reviewed Brownfield Context Recovery releases', () => {
     expect(checkAgain.prepare('SELECT count(*) AS count FROM lesson_content_history').get()!.count).toBe(1);
     checkAgain.close();
     const edit = again.save({ ...request, value: 'Fixture revised answer', expectedVersion: 1, mutationId: randomUUID() });
-    expect(edit.contentRevision).toBe(trialRecoveryRevision);
+    expect(edit.contentRevision).toBe(currentRecoveryRevision);
     expect(again.position()).toEqual({ sectionId: 'core-concepts', ratio: .42 });
   });
   it('preserves a modified runtime lesson and reports why automatic correction was skipped', () => {
@@ -130,7 +171,7 @@ describe('reviewed Brownfield Context Recovery releases', () => {
     expect(learnerSnapshot(check)).toBe(before);
     check.exec('DROP TRIGGER fixture_fail_field'); check.close();
     const recovered = new Store(directory); opened.push(recovered);
-    expect(recovered.lesson.revision).toBe(trialRecoveryRevision);
+    expect(recovered.lesson.revision).toBe(currentRecoveryRevision);
   });
   it('keeps installed glossary definitions authoritative on restart', () => {
     const { directory } = installed();
@@ -146,7 +187,7 @@ describe('reviewed Brownfield Context Recovery releases', () => {
     const faulty = new Store(directory, resolve('tests/fixtures/brownfield-context-recovery-2-encoding-fault.json')); opened.push(faulty); faulty.close();
     const db = new DatabaseSync(join(directory, 'lab.sqlite')); const before = learnerSnapshot(db); db.close();
     const repaired = new Store(directory); opened.push(repaired);
-    expect(repaired.lesson.revision).toBe(trialRecoveryRevision);
+    expect(repaired.lesson.revision).toBe(currentRecoveryRevision);
     expect(JSON.stringify(repaired.lesson)).not.toMatch(/\?{3,}/);
     const check = new DatabaseSync(join(directory, 'lab.sqlite'));
     expect(learnerSnapshot(check)).toBe(before);

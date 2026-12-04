@@ -81,7 +81,7 @@ test.describe('existing installation', () => {
   test.use({ labSeed: 'legacy' });
   test('shows the revised lesson and retains prior answers, notes and revision links', async ({ page, request, lab }) => {
     const state = await (await request.get(`${lab.url}/api/bootstrap`)).json();
-    expect(state.lesson.revision).toBe('brownfield-context-recovery-4');
+    expect(state.lesson.revision).toBe('brownfield-context-recovery-5');
     expect(state.values['interview-answer'].contentRevision).toBe('brownfield-context-recovery-1');
     expect(state.position).toEqual({ sectionId: 'mental-model', ratio: .2 });
     await page.goto(`${lab.url}/#/lesson`);
