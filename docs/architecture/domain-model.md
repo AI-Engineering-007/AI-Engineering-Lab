@@ -9,7 +9,7 @@
 ## 1. Основные правила
 
 1. В workspace не больше одного active lesson и одной актуальной рекомендации. Чтение другого урока не меняет active lesson.
-2. `TaskState`, `SelfAssessment`, `AssessmentProposal` и `ConfirmedAssessment` независимы. Изменение одного не вычисляет остальные.
+2. В будущем S06 `TaskState`, `SelfAssessment`, `AssessmentProposal` и `ConfirmedAssessment` независимы. Границы применения описаны в [разделе 7 спецификации](../../agentic-engineering-lab-spec.md#7-evidence-based-hybrid-assessment).
 3. Пользователь владеет ответами, заметками и отметками выполнения. Mentor import не имеет операции их перезаписи или удаления.
 4. Evidence хранит источник и ограничения. URL, file path и слова наставника не означают, что содержимое проверено.
 5. Контент версионируется; сохранённое рассуждение связано с формулировкой на момент ответа.

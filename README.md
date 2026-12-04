@@ -90,7 +90,7 @@ Database, WAL files, `server.lock`, `.env`, test data и build output исклю
 
 Ответы на задания, заметки, статусы заданий и сведения о проекте в запрос не попадают. Полный текст можно раскрыть и скачать; если буфер обмена недоступен, текст раскрывается и выделяется.
 
-Fresh state соответствует разделу 12 specification: recovery lesson активен, получение сводки уже `in_progress`, реальная сводка/evidence ещё не предоставлены. Остальные практические задачи не начаты, собственные поля пусты. Problem Framing остаётся paused без придуманных материалов. Отметка задания не присваивает уровень компетенции.
+Fresh state соответствует разделу 12 specification: recovery lesson активен, получение сводки уже `in_progress`, реальная сводка/evidence ещё не предоставлены. Остальные практические задачи не начаты, собственные поля пусты. Problem Framing остаётся paused без придуманных материалов.
 
 `agentic-engineering-lab-v1.1.html` сохранён как read-only reference. Найдено 20 уроков, но embedded learner progress отсутствует; browser storage не исследовался. Подробнее: [reference review](docs/history/discovery/reference-review.md).
 

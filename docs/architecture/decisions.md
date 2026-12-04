@@ -93,7 +93,7 @@ Zod описывает JSON shapes; из них генерируется respons
 
 ### ADR-10. Assessment подтверждается человеком
 
-**Статус:** сохранено C03; детали выбраны для плана.
+**Статус:** отложено до S06. Границы применения уточнены в ENGI-6, см. [раздел 7 спецификации](../../agentic-engineering-lab-spec.md#7-evidence-based-hybrid-assessment).
 
 Self-assessment хранится отдельно. Mentor proposal содержит rationale, versioned basis refs и limitations. Выше `not_assessed` нужен хотя бы один basis ref, но его достаточность оценивает человек. Accepted/rejected history сохраняется; task completion и term familiarity не повышают level.
 
