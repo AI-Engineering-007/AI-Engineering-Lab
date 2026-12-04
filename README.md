@@ -53,7 +53,7 @@ LAB_DATA_DIR=H:/LearningData/AgenticLab
 
 Database, WAL files, `server.lock`, `.env`, test data и build output исключены из Git. Browser localStorage хранит выбранную тему и свёрнутое состояние desktop menu; answers и progress от него не зависят. Не удаляй data directory при обновлении кода.
 
-При старте выполняются migrations с checksum, content/schema validation и SQLite integrity checks. Произвольное изменение seed JSON не перезаписывает installed lesson. Сейчас предусмотрен один проверенный переход известных revisions 1–3 к `brownfield-context-recovery-4`, редакции для апробации: прежний документ архивируется, а answers, task states, notes, save history, resume и история наставника не переписываются. Новое поле вопроса на перенос добавляется пустым. Если установленный текст отличается от известной базы, приложение сохраняет его и показывает предупреждение. Полный Content Publication subsystem пока не реализован.
+При старте выполняются migrations с checksum, content/schema validation и SQLite integrity checks. Произвольное изменение seed JSON не перезаписывает installed lesson. Сейчас предусмотрен один проверенный переход известных revisions 1–4 к `brownfield-context-recovery-5`, текущей редакции для апробации: прежний документ архивируется, а answers, task states, notes, save history, resume и история наставника не переписываются. При переходе с revisions 1–3 новое поле вопроса на перенос добавляется пустым; у revision 4 оно уже есть. Если установленный текст отличается от известной базы, приложение сохраняет его и показывает предупреждение. Полный Content Publication subsystem пока не реализован.
 
 Чтобы увидеть исправление в существующей установке, перезапусти приложение с прежним `LAB_DATA_DIR` и обнови страницу. Не удаляй базу. Glossary также хранится в SQLite; seed-каталог устанавливается один раз и не заменяет runtime definitions при каждом запуске.
 
@@ -92,7 +92,7 @@ Database, WAL files, `server.lock`, `.env`, test data и build output исклю
 
 Ответы на задания, статусы заданий и сведения о проекте в запрос не попадают. Раздела «Личные заметки» в уроке больше нет. Если в нём остался текст, диалог показывает его в блоке «Прежние личные заметки»; в запрос он попадает, только если отметить «Добавить заметки в запрос». Полный текст можно раскрыть и скачать; если буфер обмена недоступен, текст раскрывается и выделяется.
 
-Fresh state соответствует разделу 12 specification: recovery lesson активен, получение сводки уже `in_progress`, реальная сводка/evidence ещё не предоставлены. Остальные практические задачи не начаты, собственные поля пусты. Problem Framing остаётся paused без придуманных материалов. Отметка задания не присваивает уровень компетенции.
+Fresh state соответствует разделу 12 specification: recovery lesson активен, получение сводки уже `in_progress`, реальная сводка/evidence ещё не предоставлены. Остальные практические задачи не начаты, собственные поля пусты. Problem Framing остаётся paused без придуманных материалов.
 
 `agentic-engineering-lab-v1.1.html` сохранён как read-only reference. Найдено 20 уроков, но embedded learner progress отсутствует; browser storage не исследовался. Подробнее: [reference review](docs/history/discovery/reference-review.md).
 

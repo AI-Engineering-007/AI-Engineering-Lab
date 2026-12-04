@@ -93,7 +93,7 @@ Zod описывает JSON shapes; из них генерируется respons
 
 ### ADR-10. Assessment подтверждается человеком
 
-**Статус:** сохранено C03; детали выбраны для плана.
+**Статус:** отложено до S06. Границы применения уточнены в ENGI-6, см. [раздел 7 спецификации](../../agentic-engineering-lab-spec.md#7-evidence-based-hybrid-assessment).
 
 Self-assessment хранится отдельно. Mentor proposal содержит rationale, versioned basis refs и limitations. Выше `not_assessed` нужен хотя бы один basis ref, но его достаточность оценивает человек. Accepted/rejected history сохраняется; task completion и term familiarity не повышают level.
 
@@ -228,6 +228,8 @@ Ask Mentor больше не вызывает сервер для сборки p
 ### ADR-25. Установка редакции Brownfield Context Recovery для апробации
 
 **Статус:** выбрано в ENGI-4. Product Owner принял черновик `content/drafts/brownfield-context-recovery.md` (коммит `16c4703`) для практической апробации. Редакция 4 собрана из него в существующие типы блоков без нового renderer и без изменения schema. ADR-21 расширен одним переходом: закреплённые hashes revisions 1, 2 и 3 → закреплённый hash revision 4. Универсальный импорт и Content Publication subsystem не добавляются.
+
+**Уточнение ENGI-7.** Процесс оценки компетенций отложен до S06, поэтому из критериев освоения убрана фраза «Отметка задания сама по себе уровень компетенции не меняет.». Остальной текст, ID, задания и поля совпадают с редакцией 4. Текущая редакция теперь `brownfield-context-recovery-5`; закреплённые hashes revisions 1–4 переходят в неё тем же механизмом. Для revision 4 новых полей нет, её документ уходит в `lesson_content_history`. Документ revision 4 сохранён в `tests/fixtures/brownfield-context-recovery-4.json`.
 
 Задания, вопросы, рефлексия и материалы проверки сохраняют прежние ID по карте из `docs/history/s02/content-quality-review.md`, поэтому сохранённые ответы остаются при своих заданиях и со своей `content_revision`. Вопрос на перенос получил новый ID `transfer-retry-answer` и пустое поле; ответ на `knowledge-answer` в него не переносится. Новое содержание получило новые block IDs. Уцелевший ID обязан сохранить тип блока. Section ID `orientation`, `mental-model`, `engineering-example`, `practice`, `assessment`, `reflection` и `vocabulary` сохранены; `core-concepts` и `resources` больше не существуют.
 

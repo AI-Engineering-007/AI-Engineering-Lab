@@ -7,7 +7,7 @@ const state = async (request: APIRequestContext, url: string) => (await (await r
 test('remarks for the editor are left at a block, survive reload and go into the editor request', async ({ page, request, lab, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: lab.url });
   await page.goto(`${lab.url}/#/lesson`);
-  await expect(page.locator('.lesson-header')).toContainText('Версия контента: brownfield-context-recovery-4');
+  await expect(page.locator('.lesson-header')).toContainText('Версия контента: brownfield-context-recovery-5');
   await expect(page.getByRole('heading', { name: 'Личные заметки' })).toHaveCount(0);
   const first = 'fixture: непонятно, к чему пример с журналом';
   const second = 'fixture: мешает порядок абзацев, идея: поменять местами';
@@ -70,16 +70,16 @@ test('the new transfer question saves its own answer', async ({ page, request, l
   const question = page.locator('#block-transfer-retry-answer');
   await expect(question.getByRole('heading', { name: 'Перенос в другую задачу' })).toBeVisible();
   await question.getByLabel('Мой ответ', { exact: true }).fill('Fixture transfer answer');
-  await expect.poll(async () => (await state(request, lab.url)).values['transfer-retry-answer']).toMatchObject({ value: 'Fixture transfer answer', contentRevision: 'brownfield-context-recovery-4' });
+  await expect.poll(async () => (await state(request, lab.url)).values['transfer-retry-answer']).toMatchObject({ value: 'Fixture transfer answer', contentRevision: 'brownfield-context-recovery-5' });
 });
 
 test.describe('installed revision 3', () => {
   test.use({ labSeed: 'revision-3' });
-  test('opens revision 4 and keeps earlier answers, task state, position and mentor history', async ({ page, request, lab }) => {
+  test('opens the current revision and keeps earlier answers, task state, position and mentor history', async ({ page, request, lab }) => {
     const current = await state(request, lab.url);
-    expect(current.lesson.revision).toBe('brownfield-context-recovery-4');
+    expect(current.lesson.revision).toBe('brownfield-context-recovery-5');
     expect(current.values['knowledge-answer']).toMatchObject({ value: 'Fixture answer about Evidence saved on revision 3', contentRevision: 'brownfield-context-recovery-3' });
-    expect(current.values['transfer-retry-answer']).toMatchObject({ value: '', contentRevision: 'brownfield-context-recovery-4' });
+    expect(current.values['transfer-retry-answer']).toMatchObject({ value: '', contentRevision: 'brownfield-context-recovery-5' });
     expect(current.values['obtain-summary'].value).toBe('not_started');
     expect(current.position).toEqual({ sectionId: 'orientation', ratio: .6 });
     await page.goto(`${lab.url}/#/lesson`);
@@ -90,5 +90,39 @@ test.describe('installed revision 3', () => {
     const dialog = page.getByRole('dialog', { name: 'Синхронизация обучения' });
     await dialog.locator('details.mentor-history > summary').first().click();
     await expect(dialog.getByText('Fixture question about the boundary callout')).toBeVisible();
+  });
+});
+
+// ENGI-7: revision 5 drops the assessment caveat; the interface does not add its own.
+const assessmentCaveat = /уров\S* компетенц|оценк\S* компетенц|не присваива/i;
+test.describe('installed revision 4', () => {
+  test.use({ labSeed: 'revision-4' });
+  test('opens revision 5 without assessment caveats and keeps answers, task states, position and mentor history after restart', async ({ page, request, lab }) => {
+    const check = async () => {
+      const current = await state(request, lab.url);
+      expect(current.lesson.revision).toBe('brownfield-context-recovery-5');
+      expect(current.values['knowledge-answer']).toMatchObject({ value: 'Fixture answer saved on revision 4', contentRevision: 'brownfield-context-recovery-4' });
+      expect(current.values['transfer-retry-answer']).toMatchObject({ value: 'Fixture transfer answer saved on revision 4', contentRevision: 'brownfield-context-recovery-4' });
+      for (const key of ['obtain-summary', 'cross-check-claims', 'write-handoff']) expect(current.values[key].value).toBe('completed');
+      expect(current.position).toEqual({ sectionId: 'assessment', ratio: .3 });
+      const history = await (await request.get(`${lab.url}/api/mentor/history`)).json() as { feedback: { question?: string }[] };
+      expect(history.feedback.map(item => item.question)).toEqual(['Fixture question about the mastery criteria']);
+    };
+    await check();
+    await lab.restart();
+    await check();
+
+    // Every task is marked, so Today shows the closing step without a remark about assessment.
+    await page.goto(`${lab.url}/#/today`);
+    const step = page.locator('.next-step');
+    await expect(step).toContainText('Вернись к ответам, рефлексии и материалам проверки.');
+    await expect(step).not.toContainText(assessmentCaveat);
+
+    await page.goto(`${lab.url}/#/lesson`);
+    await expect(page.locator('.lesson-header')).toContainText('Версия контента: brownfield-context-recovery-5');
+    await expect(page.locator('#block-mastery-criteria')).toContainText('Для результата Context Recovery на реальном проекте нужны основания из этого проекта.');
+    await expect(page.locator('.lesson-outline')).not.toContainText(assessmentCaveat);
+    await expect(page.locator('#main-content')).not.toContainText(assessmentCaveat);
+    await expect(page.locator('#block-transfer-retry-answer').getByLabel('Мой ответ', { exact: true })).toHaveValue('Fixture transfer answer saved on revision 4');
   });
 });
