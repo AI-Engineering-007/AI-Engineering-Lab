@@ -89,13 +89,40 @@ test('asks at a block with one copy action, saves the question on copy and attac
   await expect(dialog.locator('.mentor-history-item').filter({ hasText: text })).toContainText('Ответ наставника');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Спросить наставника', exact: true }).click();
-  await expect(dialog.getByText('Сохранённых вопросов здесь пока нет.')).toBeVisible();
-  await dialog.getByLabel('Учебный вопрос').fill('Как подойти к задаче восстановления контекста?');
+  await expect(dialog.getByRole('heading', { name: 'Вопросы по всему уроку' })).toBeVisible();
+  const assessment = dialog.getByRole('region', { name: 'Проверка понимания' });
+  await expect(assessment.locator('.mentor-history-item')).toHaveCount(1);
+  await expect(assessment).toContainText(text);
+  const lessonQuestion = 'Как подойти к задаче восстановления контекста?';
+  await dialog.getByLabel('Учебный вопрос').fill(lessonQuestion);
   await dialog.getByRole('button', { name: 'Копировать промпт' }).click();
   const lessonPrompt = await page.evaluate(() => navigator.clipboard.readText());
   expect(lessonPrompt).toContain('Вопрос относится к уроку целиком.');
   expect(lessonPrompt).not.toContain('ВЫБРАННЫЙ БЛОК');
+  const wholeLesson = dialog.getByRole('region', { name: 'Урок целиком' });
+  await expect(wholeLesson).toContainText(lessonQuestion);
+  const groups = await dialog.locator('.mentor-history-group h4').allTextContents();
+  expect(groups.map(title => title.split(' ·')[0])).toEqual(['Урок целиком', 'Проверка понимания']);
+  await page.screenshot({ path: `${screenshots}/refinement-lesson-history-desktop.png` });
+
+  const blockItem = assessment.locator('.mentor-history-item');
+  await blockItem.getByRole('button', { name: `Удалить вопрос «${text}»` }).click();
+  await blockItem.getByRole('button', { name: 'Отмена' }).click();
+  await expect(blockItem).toHaveCount(1);
+  await blockItem.getByRole('button', { name: `Удалить вопрос «${text}»` }).click();
+  await expect(blockItem.getByText('Отменить удаление нельзя.', { exact: false })).toBeVisible();
+  expect((await new AxeBuilder({ page }).include('.mentor-dialog').analyze()).violations).toEqual([]);
+  await blockItem.getByRole('button', { name: 'Да, удалить' }).click();
+  await expect(assessment).toHaveCount(0);
   await expect(dialog.locator('.mentor-history-item')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await trigger.click();
+  await expect(dialog.getByText('Сохранённых вопросов здесь пока нет.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Спросить наставника', exact: true }).click();
+  await expect(dialog.locator('.mentor-history-item')).toHaveCount(1);
+  await expect(dialog.locator('.mentor-history-item')).toContainText(lessonQuestion);
 });
 
 test('exports filtered context in every format, previews and applies a response, and follows the recommendation after restart', async ({ page, lab }) => {

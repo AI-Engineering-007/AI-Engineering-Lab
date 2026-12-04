@@ -311,6 +311,17 @@ export class MentorStore {
     });
   }
 
+  // Only the learner's own Ask questions can be deleted. Sync feedback stays linked to its import receipt.
+  deleteAsk(id: string) {
+    return this.transact(() => {
+      const row = this.db.prepare('SELECT record_json FROM mentor_feedback WHERE id = ?').get(id) as { record_json: string } | undefined;
+      if (!row) return { id, deleted: false };
+      if (parse<MentorFeedback>(row.record_json).source !== 'ask') return conflict('feedback_not_deletable', 'Удалить можно только свой вопрос наставнику. Записи синхронизации связаны с квитанцией импорта.');
+      this.db.prepare('DELETE FROM mentor_feedback WHERE id = ?').run(id);
+      return { id, deleted: true };
+    });
+  }
+
   saveStale(raw: string) {
     const response = readResponse(raw);
     return this.transact(() => {

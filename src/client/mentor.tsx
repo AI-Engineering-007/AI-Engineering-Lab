@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ArrowDownToLine, Copy, X } from 'lucide-react';
+import { ArrowDownToLine, Copy, Trash2, X } from 'lucide-react';
 import { askMentorPrompt } from '../shared/lesson-markdown';
-import { lessonRef, type MentorExport, type MentorFeedback, type MentorPreview, type MentorReceipt, type MentorRecommendation, type MentorSelection } from '../shared/mentor';
+import { blockRef, lessonRef, type MentorExport, type MentorFeedback, type MentorPreview, type MentorReceipt, type MentorRecommendation, type MentorSelection } from '../shared/mentor';
 import type { GlossaryCatalog, Lesson } from '../shared/model';
 import { Api, ApiError, bootstrap, downloadText } from './api';
 import type { Draft, Learner } from './learner';
@@ -82,27 +82,63 @@ function AddAnswer({ api, record, onSaved }: { api: Api; record: MentorFeedback;
   </details>;
 }
 
-function MentorHistoryPanel({ api, lesson, scope, title, version, onChange }: {
-  api: Api; lesson: Lesson; scope?: string; title: string; version: number; onChange?: () => void;
+function DeleteQuestion({ api, record, onDeleted }: { api: Api; record: MentorFeedback; onDeleted: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const operation = useOperation();
+  if (!confirming) return <button className="text-button mentor-delete" aria-label={`Удалить вопрос «${record.question}»`} onClick={() => setConfirming(true)}><Trash2 size={14} aria-hidden="true" />Удалить</button>;
+  return <div className="mentor-confirm" role="group" aria-label="Подтверждение удаления">
+    <span>Удалить вопрос и ответ наставника? Отменить удаление нельзя.</span>
+    <button className="text-button" disabled={operation.busy} onClick={() => void operation.run(async () => {
+      await api.delete(`/api/mentor/feedback/${record.id}`);
+      answerDrafts.delete(record.id);
+      onDeleted();
+    })}>Да, удалить</button>
+    <button className="text-button" disabled={operation.busy} onClick={() => setConfirming(false)}>Отмена</button>
+    {operation.error && <p className="mentor-error" role="alert">{operation.error}</p>}
+  </div>;
+}
+
+function HistoryItem({ api, lesson, record, onChange }: { api: Api; lesson: Lesson; record: MentorFeedback; onChange: () => void }) {
+  const own = record.source === 'ask' && Boolean(record.question);
+  return <li className="mentor-history-item">
+    <p className={`mentor-question ${record.question ? '' : 'unknown'}`}>{record.question ?? 'Вопрос неизвестен'}</p>
+    <p className="mentor-history-meta">{sourceLabels[record.source]} · {scopeLabel(lesson, record.scope)} · версия контента <code>{record.contentRevision}</code> · {new Date(record.createdAt).toLocaleString('ru-RU')}</p>
+    {record.markdown
+      ? <details className="mentor-answer"><summary>Ответ наставника</summary><Prose interactiveGlossary={false}>{record.markdown}</Prose></details>
+      : own && <AddAnswer api={api} record={record} onSaved={onChange} />}
+    {own && <DeleteQuestion api={api} record={record} onDeleted={onChange} />}
+  </li>;
+}
+
+// Groups lesson-wide history by lesson section in reading order; questions about the whole lesson come first.
+function sectionGroups(lesson: Lesson, records: MentorFeedback[]) {
+  const blockSection = new Map(lesson.sections.flatMap(section => section.blocks.map(block => [blockRef(block.id), section] as const)));
+  const groups = [{ id: 'lesson', title: 'Урок целиком', records: records.filter(record => record.scope === lessonRef(lesson.id)) },
+    ...lesson.sections.map(section => ({ id: section.id, title: section.title, records: records.filter(record => blockSection.get(record.scope) === section) }))];
+  return groups.filter(group => group.records.length);
+}
+
+function MentorHistoryPanel({ api, lesson, scope, wholeLesson = false, title, version, onChange }: {
+  api: Api; lesson: Lesson; scope?: string; wholeLesson?: boolean; title: string; version: number; onChange: () => void;
 }) {
   const { history, error, retry } = useMentorHistory(version);
   const heading = useId();
-  const records = history?.feedback.filter(record => !scope || record.scope === scope);
+  const lessonScopes = new Set([lessonRef(lesson.id), ...blockOptions(lesson).map(option => option.ref)]);
+  const records = history?.feedback.filter(record => wholeLesson ? lessonScopes.has(record.scope) : !scope || record.scope === scope);
+  const list = (items: MentorFeedback[]) => <ol className="mentor-history-list">
+    {items.map(record => <HistoryItem key={record.id} api={api} lesson={lesson} record={record} onChange={onChange} />)}
+  </ol>;
   return <section className="mentor-section mentor-history" aria-labelledby={heading}>
     <h3 id={heading}>{title}</h3>
     {!history && !error && <p role="status">Загружаю историю…</p>}
     {error && <p role="alert">{error} <button className="text-button" onClick={retry}>Повторить</button></p>}
     {history && !records?.length && <p>Сохранённых вопросов здесь пока нет.</p>}
-    {records && records.length > 0 && <ol className="mentor-history-list">
-      {records.map(record => <li className="mentor-history-item" key={record.id}>
-        <p className={`mentor-question ${record.question ? '' : 'unknown'}`}>{record.question ?? 'Вопрос неизвестен'}</p>
-        <p className="mentor-history-meta">{sourceLabels[record.source]} · {scopeLabel(lesson, record.scope)} · версия контента <code>{record.contentRevision}</code> · {new Date(record.createdAt).toLocaleString('ru-RU')}</p>
-        {record.markdown
-          ? <details className="mentor-answer"><summary>Ответ наставника</summary><Prose interactiveGlossary={false}>{record.markdown}</Prose></details>
-          : record.source === 'ask' && record.question && <AddAnswer api={api} record={record} onSaved={() => onChange?.()} />}
-      </li>)}
-    </ol>}
-    {!scope && history && history.exchanges.length > 0 && <details className="mentor-disclosure">
+    {records && records.length > 0 && (wholeLesson
+      ? sectionGroups(lesson, [...records].reverse()).map(group => <section className="mentor-history-group" key={group.id} aria-label={group.title}>
+        <h4>{group.title} <span className="mentor-history-count">· {group.records.length}</span></h4>{list(group.records)}
+      </section>)
+      : list(records))}
+    {!scope && !wholeLesson && history && history.exchanges.length > 0 && <details className="mentor-disclosure">
       <summary>Экспортированные запросы · {history.exchanges.length}</summary>
       {history.exchanges.map(({ context, response, receipt }) => <details className="mentor-history-entry" key={context.requestId}>
         <summary>{receipt ? 'Ответ применён' : 'Контекст экспортирован'} · {new Date(context.timestamp).toLocaleString('ru-RU')}</summary>
@@ -142,7 +178,7 @@ function AskMentor({ api, lesson, glossary, blockId }: Pick<Props, 'api' | 'less
     <CopyText value={prompt} label="Полный промпт" name="ask-mentor.md" disabled={!question.trim() || operation.busy} onCopy={saveQuestion} />
     {operation.error && <p className="mentor-error" role="alert">{operation.error}</p>}
     {operation.status && <p role="status">{operation.status}</p>}
-    <MentorHistoryPanel api={api} version={historyVersion} onChange={() => setHistoryVersion(version => version + 1)} lesson={lesson} scope={scopeRef} title="Вопросы и ответы" />
+    <MentorHistoryPanel api={api} version={historyVersion} onChange={() => setHistoryVersion(version => version + 1)} lesson={lesson} scope={scopeRef} wholeLesson={!blockId} title={blockId ? 'Вопросы и ответы' : 'Вопросы по всему уроку'} />
   </>;
 }
 
@@ -302,7 +338,7 @@ function SyncMentor({ api, lesson, learner, drafts, onRecommendation }: Props & 
     </fieldset>
     {operation.error && <p className="mentor-error" role="alert">{operation.error}</p>}
     {operation.status && <p role="status">{operation.status}</p>}
-    <MentorHistoryPanel api={api} version={historyVersion} lesson={lesson} title="История синхронизации" />
+    <MentorHistoryPanel api={api} version={historyVersion} onChange={() => setHistoryVersion(version => version + 1)} lesson={lesson} title="История синхронизации" />
   </>;
 }
 

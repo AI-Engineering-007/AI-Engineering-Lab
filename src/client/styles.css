@@ -363,6 +363,10 @@ textarea:focus { border-color: var(--accent); }
 .mentor-action-summary dd { margin: 0 0 6px; }
 .mentor-error { color: var(--warning); background: var(--warning-soft); border-radius: 8px; padding: 10px 12px; }
 .mentor-raw-download { display: block; }
+.mentor-history-group h4 { margin: 16px 0 0; padding-top: 10px; border-top: 2px solid var(--border); }
+.mentor-history-count { color: var(--muted); font-weight: 500; }
+.mentor-delete { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; color: var(--muted); }
+.mentor-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 6px 0; padding: 8px 12px; border-radius: 8px; background: var(--warning-soft); font-size: .875rem; }
 .mentor-picks { list-style: none; margin: 4px 0 0; padding: 0; }
 .mentor-picks .mentor-check { align-items: flex-start; padding: 6px 0; }
 .mentor-picks .mentor-check input { margin-top: 3px; flex-shrink: 0; }

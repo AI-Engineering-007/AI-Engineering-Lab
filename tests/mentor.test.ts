@@ -241,3 +241,25 @@ it('saves an Ask question on copy and attaches the mentor answer to it exactly o
   expect(store.mentor.history().feedback).toEqual([answered.json()]);
   expect(store.values()['interview-answer'].rowVersion).toBe(0);
 });
+
+it('deletes only the learner’s own Ask question, idempotently and behind CSRF', async () => {
+  const question = { id: randomUUID(), blockId: 'interview-answer', question: 'Удаляемый вопрос', markdown: 'Ответ.' };
+  await put('feedback', question);
+  const remove = (id: string, override = {}) => app.inject({
+    method: 'DELETE', url: `/api/mentor/feedback/${id}`, headers: { host, origin, 'content-type': 'application/json', 'x-csrf-token': token, ...override }, payload: {},
+  });
+  expect((await remove(question.id, { 'x-csrf-token': 'wrong' })).statusCode).toBe(403);
+  expect(store.mentor.history().feedback).toHaveLength(1);
+  expect((await remove(question.id)).json()).toEqual({ id: question.id, deleted: true });
+  expect((await remove(question.id)).json()).toEqual({ id: question.id, deleted: false });
+  expect((await remove('not-a-uuid')).statusCode).toBe(400);
+  expect(store.mentor.history().feedback).toEqual([]);
+  const { context } = request();
+  const raw = JSON.stringify(reply(context));
+  store.mentor.apply(raw, store.mentor.previewImport(raw).fingerprint);
+  const synced = store.mentor.history().feedback[0];
+  const refused = await remove(synced.id);
+  expect(refused.statusCode).toBe(409);
+  expect(refused.json().code).toBe('feedback_not_deletable');
+  expect(store.mentor.history().feedback).toHaveLength(2);
+});
