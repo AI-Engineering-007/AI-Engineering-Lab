@@ -13,7 +13,7 @@ describe('S01 content contract', () => {
     expect(lesson.objective.length).toBeGreaterThan(30);
     expect(lesson.careerRelevance.length).toBeGreaterThan(100);
     const example = lesson.sections.find(s => s.id === 'engineering-example')!;
-    expect(JSON.stringify(example)).toContain('Гипотетический учебный пример');
+    expect(JSON.stringify(example)).toContain('вымышленном сервисе');
     expect(initialValues(lesson).filter(v => v.kind === 'text').every(v => v.value === '')).toBe(true);
   });
   it('rejects duplicate IDs, unknown blocks and learner state in content', () => {

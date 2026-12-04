@@ -10,13 +10,13 @@ test('fresh Today, self-contained lesson, glossary and screenshots', async ({ pa
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto(lab.url);
   await expect(page.getByRole('heading', { name: 'Сегодня', exact: true })).toBeVisible();
-  await expect(page.getByText('Получить сводку Multica', { exact: true })).toBeVisible();
+  await expect(page.getByText('Получи сводку Multica', { exact: true })).toBeVisible();
   await page.screenshot({ path: 'docs/history/s01/screenshots/s01-today-desktop.png' });
   await page.getByRole('button', { name: 'Открыть урок', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Brownfield Context Recovery' })).toBeVisible();
   await expect(page.locator('.lesson-header').getByText('Учебная цель', { exact: true })).toBeVisible();
   await page.screenshot({ path: 'docs/history/s01/screenshots/s01-workspace-desktop.png' });
-  await page.getByRole('link', { name: 'Профессиональные термины', exact: true }).click();
+  await page.getByRole('link', { name: 'Термины и дополнительное чтение', exact: true }).click();
   const term = page.locator('summary').filter({ hasText: 'SDD' }); await term.focus(); await page.keyboard.press('Enter');
   await expect(page.getByText('In our SDD workflow', { exact: false })).toBeVisible();
   await expect(page.getByText('Spec-Driven Development', { exact: true })).toBeVisible();
@@ -25,7 +25,7 @@ test('fresh Today, self-contained lesson, glossary and screenshots', async ({ pa
 
 test('answers, notes, tasks and reading position survive browser reload and server restart', async ({ page, request, lab }) => {
   await page.goto(`${lab.url}/#/lesson`);
-  await page.getByLabel('Статус: Получить сводку Multica').selectOption('completed');
+  await page.getByLabel('Статус: Получи сводку Multica').selectOption('completed');
   await page.getByLabel('Мой ответ для интервью', { exact: true }).fill('Test fixture: verify selected claims and preserve provenance.');
   await page.getByLabel('Наблюдения, вопросы и ссылки', { exact: true }).fill('Test fixture note, not a real project finding.');
   await page.getByLabel('Моя рефлексия', { exact: true }).fill('Test fixture reflection.');
@@ -35,18 +35,18 @@ test('answers, notes, tasks and reading position survive browser reload and serv
   await saved(request, lab.url, 'recovery-reflection', 'Test fixture reflection.');
   await saved(request, lab.url, 'stop-note', 'Test fixture: review one unknown.');
   await saved(request, lab.url, 'obtain-summary', 'completed');
-  await page.getByRole('link', { name: 'Основные концепции', exact: true }).click();
-  await expect.poll(async () => (await (await request.get(`${lab.url}/api/bootstrap`)).json()).position?.sectionId).toBe('core-concepts');
+  await page.getByRole('link', { name: 'Как провести восстановление', exact: true }).click();
+  await expect.poll(async () => (await (await request.get(`${lab.url}/api/bootstrap`)).json()).position?.sectionId).toBe('recovery-process');
   await lab.restart(); await page.reload();
   await expect(page.getByLabel('Мой ответ для интервью', { exact: true })).toHaveValue('Test fixture: verify selected claims and preserve provenance.');
   await expect(page.getByLabel('Наблюдения, вопросы и ссылки', { exact: true })).toHaveValue('Test fixture note, not a real project finding.');
-  await expect(page.getByLabel('Статус: Получить сводку Multica')).toHaveValue('completed');
-  await expect(page.locator('.lesson-outline a[aria-current]')).toHaveText('Основные концепции');
+  await expect(page.getByLabel('Статус: Получи сводку Multica')).toHaveValue('completed');
+  await expect(page.locator('.lesson-outline a[aria-current]')).toHaveText('Как провести восстановление');
   await page.getByRole('link', { name: 'Сегодня', exact: true }).click();
   await expect(page.getByLabel('Где продолжить')).toHaveValue('Test fixture: review one unknown.');
-  await expect(page.getByRole('heading', { name: 'Сверить выбранные Claims' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Сверь одно или два важных утверждения' })).toBeVisible();
   await page.goBack();
-  await expect(page.locator('.lesson-outline a[aria-current]')).toHaveText('Основные концепции');
+  await expect(page.locator('.lesson-outline a[aria-current]')).toHaveText('Как провести восстановление');
 });
 
 test('competing tabs preserve the local draft and require explicit conflict resolution', async ({ page, context, request, lab }) => {
@@ -92,8 +92,8 @@ test('responsive reflow, mobile navigation, free section access and screenshots'
       await page.keyboard.press('Escape'); await expect(page.getByRole('button', { name: 'Открыть меню' })).toBeFocused();
     }
     if (width < 1020) await page.getByLabel('Раздел урока').selectOption('assessment');
-    else await page.getByRole('link', { name: 'Проверка понимания', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Проверка понимания', exact: true })).toBeInViewport();
+    else await page.getByRole('link', { name: 'Проверь понимание', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Проверь понимание', exact: true })).toBeInViewport();
   }
 });
 

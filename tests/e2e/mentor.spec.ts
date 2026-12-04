@@ -65,7 +65,7 @@ test('asks at a block with one copy action, keeps the question with the answer a
   await expect(dialog.getByText('Вопрос и ответ сохранены в истории.')).toBeVisible();
   await expect(dialog.getByLabel('Учебный вопрос')).toHaveValue('');
   const item = dialog.locator('.mentor-history-item').filter({ hasText: text });
-  await expect(item).toContainText('Вопрос наставнику · Подготовка к собеседованию · версия контента brownfield-context-recovery-3');
+  await expect(item).toContainText('Вопрос наставнику · Вопрос для собеседования · версия контента brownfield-context-recovery-4');
   await expect(item.locator('strong', { hasText: 'свой вывод' })).toBeHidden();
   await item.getByText('Ответ наставника').click();
   await expect(item.locator('strong', { hasText: 'свой вывод' })).toBeVisible();
@@ -100,7 +100,7 @@ test('exports filtered context in every format, previews and applies a response,
   const dialog = page.getByRole('dialog', { name: 'Синхронизация обучения' });
   await dialog.getByLabel('Цель синхронизации').fill('Помоги выбрать небольшое действие после изучения урока.');
   await dialog.getByText('Личные данные').click();
-  const answer = dialog.getByRole('checkbox', { name: 'Подготовка к собеседованию' });
+  const answer = dialog.getByRole('checkbox', { name: 'Вопрос для собеседования' });
   await answer.check();
   await dialog.getByRole('checkbox', { name: 'Сводка проекта' }).check();
   await dialog.getByRole('button', { name: 'Просмотреть контекст' }).click();
@@ -128,7 +128,8 @@ test('exports filtered context in every format, previews and applies a response,
   expect(prompt.text).toContain(json.text);
   expect(prompt.text).toContain(schema.text);
   expect(prompt.text).toBe(await fallback.inputValue());
-  for (const data of [json.text, prompt.text]) expect(data).not.toMatch(/Приватный фрагмент|value:interview-answer:|HetmanInvest/);
+  // Revision 4 names HetmanInvest in the lesson text itself; the excluded project summary is checked by its own wording.
+  for (const data of [json.text, prompt.text]) expect(data).not.toMatch(/Приватный фрагмент|value:interview-answer:|Кабинет инвестора работает по сообщению пользователя/);
   const exported = JSON.parse(json.text) as MentorContext;
   const fixture = response(exported);
   await dialog.getByLabel('Ответ в JSON').fill('{');
@@ -191,5 +192,5 @@ test('rejects stale responses after a learner save and shows the option to prese
   await dialog.getByRole('button', { name: 'Закрыть окно наставника' }).click();
   await page.goto(lab.url);
   await expect(page.getByText('Совет наставника')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Получить сводку Multica' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Получи сводку Multica' })).toBeVisible();
 });

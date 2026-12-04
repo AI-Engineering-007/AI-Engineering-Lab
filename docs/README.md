@@ -18,6 +18,6 @@
 | --- | --- |
 | `history/discovery/` | [Первоначальный product review](history/discovery/product-review.md), [исследование прежнего HTML](history/discovery/reference-review.md). |
 | `history/s01/` | [Исходная проверка S01](history/s01/s01-verification.md), [UX & Content Refinement](history/s01/s01-refinement.md), [навигация и организация документов](history/s01/navigation-and-docs.md), [screenshots](history/s01/screenshots/). |
-| `history/s02/` | [Проверка Mentor Exchange и сценарий M1](history/s02/s02-verification.md), [Mentor UX & Lesson Export Refinement](history/s02/s02-ux-refinement.md), [снимки интерфейса](history/s02/screenshots/). |
+| `history/s02/` | [Проверка Mentor Exchange и сценарий M1](history/s02/s02-verification.md), [Mentor UX & Lesson Export Refinement](history/s02/s02-ux-refinement.md), [редакция Brownfield Context Recovery для апробации](history/s02/s02-brownfield-trial.md), [снимки интерфейса](history/s02/screenshots/). |
 
 Исторический отчёт описывает состояние на момент своего этапа. Текущие правила берутся из действующих документов и AGENTS.md. Screenshots S01 сохраняются в общей папке этапа; повторный browser test обновляет соответствующие captures.

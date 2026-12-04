@@ -12,6 +12,8 @@ import { LessonExportActions } from './lesson-export';
 import './styles.css';
 
 const emptyGlossary: GlossaryCatalog = {};
+const notesDescription = 'Сохраняй реальные наблюдения; планы и предположения отмечай отдельно.\n\nЗамечания к тексту урока тоже записывай здесь по ходу чтения, каждое с новой строки: раздел → короткая цитата → что непонятно или мешает → идея исправления, если она есть. Чтобы передать все замечания редактору, нажми «Копировать заметки» и вставь текст одним сообщением.';
+const notesPlaceholder = 'Раздел → «короткая цитата» → что непонятно или мешает → идея исправления (необязательно)';
 // The mentor dialog opens on demand, so its code loads in a separate chunk.
 const MentorDialog = lazy(() => import('./mentor').then(module => ({ default: module.MentorDialog })));
 
@@ -29,12 +31,22 @@ function SaveState({ field, fieldKey, learner }: { field: Draft; fieldKey: strin
   </div>;
 }
 
-type FieldProps = { fieldKey: string; label: string; description?: string; placeholder?: string; compact?: boolean; learner: Learner; drafts: Record<string, Draft> };
-function TextField({ fieldKey, label, description, placeholder, compact, learner, drafts }: FieldProps) {
+function CopyField({ fieldKey, text, label }: { fieldKey: string; text: string; label: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'selected'>('idle');
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text); setState('copied'); }
+    catch { const element = document.getElementById(fieldKey); if (element instanceof HTMLTextAreaElement) { element.focus(); element.select(); } setState('selected'); }
+  };
+  return <div className="recovery-actions field-copy"><button className="text-button" disabled={!text.trim()} onClick={() => void copy()}>{label}</button>{state !== 'idle' && <span role="status">{state === 'copied' ? 'Скопировано' : 'Текст выделен. Скопируй его вручную.'}</span>}</div>;
+}
+
+type FieldProps = { fieldKey: string; label: string; description?: string; placeholder?: string; compact?: boolean; copyLabel?: string; learner: Learner; drafts: Record<string, Draft> };
+function TextField({ fieldKey, label, description, placeholder, compact, copyLabel, learner, drafts }: FieldProps) {
   return <div className={`text-field ${compact ? 'compact' : ''}`}>
     <label htmlFor={fieldKey}>{label}</label>{description && <div className="field-description" id={`${fieldKey}-description`}><Prose>{description}</Prose></div>}
     <textarea id={fieldKey} value={drafts[fieldKey].text} maxLength={50_000} rows={compact ? 3 : 6} placeholder={placeholder ?? 'Запиши своими словами…'} aria-describedby={description ? `${fieldKey}-description` : undefined} onChange={event => learner.edit(fieldKey, event.target.value)} onBlur={() => { if (drafts[fieldKey].status === 'dirty') void learner.flush(fieldKey); }} />
     <SaveState field={drafts[fieldKey]} fieldKey={fieldKey} learner={learner} />
+    {copyLabel && <CopyField fieldKey={fieldKey} text={drafts[fieldKey].text} label={copyLabel} />}
   </div>;
 }
 
@@ -133,7 +145,7 @@ function Workspace({ lesson, glossary, learner, drafts, initialPosition, onPosit
     <aside className="lesson-outline" aria-label="Оглавление урока"><span className="kicker">В этом уроке</span><nav>{lesson.sections.map(section => <a key={section.id} href={`#/lesson/${section.id}`} aria-current={current === section.id ? 'location' : undefined} onClick={event => { event.preventDefault(); jump(section.id); }}>{section.title}</a>)}</nav><div className="outline-note"><ShieldCheck size={17} aria-hidden="true" /><p>Отметка задания сохраняет выполнение. Оценка компетенции остаётся отдельным решением.</p></div></aside>
     <main className="lesson-reader" id="main-content" tabIndex={-1}>
       <div className="mobile-outline"><label htmlFor="section-select">Раздел урока</label><select id="section-select" value={current} onChange={event => jump(event.target.value)}>{lesson.sections.map(s => <option value={s.id} key={s.id}>{s.title}</option>)}</select></div>
-      <header className="lesson-header"><span className="track-label">Компетенция: <GlossaryTerm id="context-engineering">Context Engineering</GlossaryTerm></span><h1>{lesson.title}</h1><p className="lesson-lead">{lesson.subtitle}</p><div className="learning-objective"><span className="kicker">Учебная цель</span><p>{lesson.objective}</p></div><details className="career"><summary>Как это связано с работой и интервью</summary><Prose>{lesson.careerRelevance}</Prose><ul>{lesson.outcomes.map(outcome => <li key={outcome}><GlossaryText>{outcome}</GlossaryText></li>)}</ul></details></header>
+      <header className="lesson-header"><span className="track-label">Компетенция: <GlossaryTerm id="context-engineering">Context Engineering</GlossaryTerm></span><h1>{lesson.title}</h1><p className="lesson-lead">{lesson.subtitle}</p><p className="lesson-revision">Версия контента: <code>{lesson.revision}</code></p><div className="learning-objective"><span className="kicker">Учебная цель</span><p>{lesson.objective}</p></div><details className="career"><summary>Как это связано с работой и интервью</summary><Prose>{lesson.careerRelevance}</Prose><ul>{lesson.outcomes.map(outcome => <li key={outcome}><GlossaryText>{outcome}</GlossaryText></li>)}</ul></details></header>
       <div className="lesson-mentor-actions">
         <button onClick={() => openMentor({ kind: 'ask' })}><MessageCircle size={16} aria-hidden="true" />Спросить наставника</button>
         <button onClick={() => openMentor({ kind: 'sync' })}><RefreshCw size={16} aria-hidden="true" />Синхронизация обучения</button>
@@ -144,7 +156,7 @@ function Workspace({ lesson, glossary, learner, drafts, initialPosition, onPosit
         <ContentBlock block={block} learner={learner} drafts={drafts} />
         <button className="icon-button block-mentor" aria-label={`Спросить об этом блоке: «${blockLabel(block, section.title, index)}»`} data-tooltip="Спросить об этом блоке" onClick={() => openMentor({ kind: 'ask', blockId: block.id })}><MessageCircle size={18} aria-hidden="true" /></button>
       </div>)}</section>)}
-      <section id="personal-notes" className="lesson-section"><h2>Личные заметки</h2><TextField fieldKey="lesson-notes" label="Наблюдения, вопросы и ссылки" description="Сохраняй реальные наблюдения; планы и предположения отмечай отдельно." learner={learner} drafts={drafts} /><TextField fieldKey="stop-note" label="Где продолжить" compact learner={learner} drafts={drafts} /><div className="session-end"><Check size={18} aria-hidden="true" /><p>Можно остановиться здесь. Сохранённые ответы и точка чтения останутся до следующей сессии.</p></div></section>
+      <section id="personal-notes" className="lesson-section"><h2>Личные заметки</h2><TextField fieldKey="lesson-notes" label="Наблюдения, вопросы и ссылки" description={notesDescription} placeholder={notesPlaceholder} copyLabel="Копировать заметки" learner={learner} drafts={drafts} /><TextField fieldKey="stop-note" label="Где продолжить" compact learner={learner} drafts={drafts} /><div className="session-end"><Check size={18} aria-hidden="true" /><p>Можно остановиться здесь. Сохранённые ответы и точка чтения останутся до следующей сессии.</p></div></section>
     </main>
   </div>;
 }

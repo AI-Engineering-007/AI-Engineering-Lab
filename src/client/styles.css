@@ -385,3 +385,5 @@ textarea:focus { border-color: var(--accent); }
   .mentor-actions > button:not(.text-button) { width: 100%; }
   .lesson-mentor-actions button { padding: 7px 10px; }
 }
+.lesson-revision { margin: 6px 0 0; font-size: .8125rem; color: var(--muted); }
+.field-copy { margin-top: 8px; font-size: .8125rem; }

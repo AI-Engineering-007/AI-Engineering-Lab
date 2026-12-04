@@ -12,7 +12,7 @@ test('Today prioritizes goal and action before the compact project disclosure on
     expect(await project.getAttribute('open')).toBeNull();
     expect((await action.boundingBox())!.y).toBeLessThan((await project.boundingBox())!.y);
     expect((await goal.boundingBox())!.y).toBeLessThan((await action.boundingBox())!.y);
-    await expect(action.getByRole('heading', { name: 'Получить сводку Multica' })).toBeInViewport();
+    await expect(action.getByRole('heading', { name: 'Получи сводку Multica' })).toBeInViewport();
     await expect(page.getByText('Кабинет инвестора работает по сообщению пользователя.', { exact: true })).not.toBeVisible();
     await project.locator('summary').click();
     await expect(project.getByText('Кабинет инвестора работает по сообщению пользователя.', { exact: true })).toBeVisible();
@@ -23,7 +23,7 @@ test('Today prioritizes goal and action before the compact project disclosure on
 
 test('inline glossary supports hover, moving into the definition, click, keyboard and safe placement', async ({ page, lab }) => {
   await page.goto(`${lab.url}/#/lesson`);
-  const term = page.locator('#orientation').getByRole('button', { name: 'Claims', exact: true }).first();
+  const term = page.locator('#mental-model').getByRole('button', { name: 'claims', exact: true }).first();
   await term.hover();
   const popup = page.getByRole('dialog', { name: 'Claims', exact: true });
   await expect(popup).toBeVisible();
@@ -59,13 +59,13 @@ test('touch tap opens and closes a definition with acronym expansion', async ({ 
   await context.close();
 });
 
-test('four questions render as an ordered list; callouts and glossary retain contrast in both themes', async ({ page, lab }) => {
+test('recovery steps render as an ordered list; callouts and glossary retain contrast in both themes', async ({ page, lab }) => {
   await page.goto(`${lab.url}/#/lesson`);
-  const questions = page.locator('#orientation ol');
-  await expect(questions.locator(':scope > li')).toHaveCount(4);
-  await expect(questions.locator('li').first()).toHaveText('Что сделано?');
-  await expect(page.getByRole('note', { name: 'Достаточный результат' })).toBeVisible();
-  const term = page.locator('#orientation').getByRole('button', { name: 'Claims', exact: true }).first();
+  const steps = page.locator('#block-recovery-procedure ol');
+  await expect(steps.locator(':scope > li')).toHaveCount(6);
+  await expect(steps.locator(':scope > li').first()).toContainText('Назови решение.');
+  await expect(page.getByRole('note', { name: 'Критерии освоения урока' })).toBeVisible();
+  const term = page.locator('#mental-model').getByRole('button', { name: 'claims', exact: true }).first();
   for (const theme of ['light', 'dark']) {
     if (theme === 'dark') await page.getByRole('button', { name: 'Включить тёмную тему' }).click();
     await term.click();
@@ -81,12 +81,12 @@ test.describe('existing installation', () => {
   test.use({ labSeed: 'legacy' });
   test('shows the revised lesson and retains prior answers, notes and revision links', async ({ page, request, lab }) => {
     const state = await (await request.get(`${lab.url}/api/bootstrap`)).json();
-    expect(state.lesson.revision).toBe('brownfield-context-recovery-3');
+    expect(state.lesson.revision).toBe('brownfield-context-recovery-4');
     expect(state.values['interview-answer'].contentRevision).toBe('brownfield-context-recovery-1');
     expect(state.position).toEqual({ sectionId: 'mental-model', ratio: .2 });
     await page.goto(`${lab.url}/#/lesson`);
     await expect(page.getByLabel('Мой ответ для интервью', { exact: true })).toHaveValue('Fixture answer saved before refinement');
     await expect(page.getByLabel('Наблюдения, вопросы и ссылки', { exact: true })).toHaveValue('Fixture note saved before refinement');
-    await expect(page.locator('#orientation ol li')).toHaveCount(4);
+    await expect(page.locator('#block-recovery-procedure ol > li')).toHaveCount(6);
   });
 });

@@ -20,7 +20,7 @@ test.describe('history saved before questions were stored', () => {
     const item = dialog.locator('.mentor-history-item');
     await expect(item).toHaveCount(1);
     await expect(item.locator('.mentor-question')).toHaveText('Вопрос неизвестен');
-    await expect(item).toContainText('Синхронизация обучения · Подготовка к собеседованию · версия контента brownfield-context-recovery-3');
+    await expect(item).toContainText('Синхронизация обучения · Вопрос для собеседования · версия контента brownfield-context-recovery-3');
     await item.getByText('Ответ наставника').click();
     await expect(item.locator('strong', { hasText: 'ответ' })).toBeVisible();
     const answer = item.locator('.mentor-answer');
@@ -44,7 +44,7 @@ test.describe('lesson export after an earlier installation', () => {
     const lesson = await clipboard(page);
     const { revision } = await (await page.request.get(`${lab.url}/api/bootstrap`)).json().then((data: { lesson: { revision: string } }) => data.lesson);
     expect(lesson).toContain(`Версия контента: \`${revision}\``);
-    for (const part of ['# Brownfield Context Recovery', 'Идентификатор урока: `brownfield-context-recovery`', '## Образовательная цель', '## Практика', '**Критерии выполнения:**', '### Термины урока', '### Вопрос: Подготовка к собеседованию', '### Рефлексия:']) expect(lesson).toContain(part);
+    for (const part of ['# Brownfield Context Recovery', 'Идентификатор урока: `brownfield-context-recovery`', '## Образовательная цель', '## Практика', '**Критерии выполнения:**', '### Термины урока', '### Вопрос: Вопрос для собеседования', '### Рефлексия:']) expect(lesson).toContain(part);
     for (const part of ['Fixture answer saved before refinement', 'Fixture note saved before refinement', 'Кабинет инвестора работает по сообщению пользователя']) expect(lesson).not.toContain(part);
     await page.screenshot({ path: `${screenshots}/refinement-lesson-export-desktop.png` });
     const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Скачать .md' }).click()]);
@@ -71,7 +71,7 @@ test.describe('lesson export after an earlier installation', () => {
     await page.goto(`${lab.url}/#/lesson`);
     await expect(page.getByRole('button', { name: 'Подготовить запрос на редактуру' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.locator('#block-orientation-theory').getByRole('button', { name: /Спросить об этом блоке/ }).scrollIntoViewIfNeeded();
+    await page.locator('#block-return-after-break').getByRole('button', { name: /Спросить об этом блоке/ }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${screenshots}/refinement-lesson-mobile.png` });
   });
 });
