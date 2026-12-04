@@ -1,0 +1,41 @@
+---
+config:
+  theme: base
+  fontFamily: Segoe UI, sans-serif
+  markdownAutoWrap: false
+  themeVariables:
+    fontFamily: Segoe UI, sans-serif
+    fontSize: 18px
+    primaryColor: '#edf4fc'
+    primaryTextColor: '#15263e'
+    primaryBorderColor: '#4c729e'
+    lineColor: '#52657d'
+    edgeLabelBackground: '#ffffff'
+    background: '#ffffff'
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 480
+    curve: linear
+    nodeSpacing: 30
+    rankSpacing: 20
+    padding: 10
+---
+flowchart TD
+  accTitle: От возвращения в проект к следующему шагу
+  accDescr: Если рабочая цель неизвестна, нужен краткий обзор задач. Далее шесть шагов: цель, важные утверждения, версии, ограниченная проверка, запись результата, передача работы.
+  Q[Рабочая цель известна?]
+  O[Краткий обзор задач<br/>и приоритетов]
+  A[1. Запиши рабочую цель]
+  B[2. Выбери важные для решения утверждения]
+  C[3. Сверь версии материалов]
+  D[4. Проверь важное неизвестное]
+  E[5. Запиши результат и пробелы]
+  F[6. Передай следующий шаг<br/>и условие остановки]
+  Q -->|Нет| O
+  Q -->|Да| A
+  O --> A
+  A --> B --> C --> D --> E --> F
+  classDef decision fill:#fff4dc,stroke:#9b6b16,color:#50380c
+  classDef result fill:#e8f4ef,stroke:#27775f,color:#164735
+  class Q,O decision
+  class F result

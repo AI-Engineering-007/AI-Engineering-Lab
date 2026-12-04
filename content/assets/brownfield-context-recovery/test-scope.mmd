@@ -1,0 +1,42 @@
+---
+config:
+  theme: base
+  fontFamily: Segoe UI, sans-serif
+  markdownAutoWrap: false
+  themeVariables:
+    fontFamily: Segoe UI, sans-serif
+    fontSize: 20px
+    primaryColor: '#edf4fc'
+    primaryTextColor: '#15263e'
+    primaryBorderColor: '#4c729e'
+    lineColor: '#52657d'
+    edgeLabelBackground: '#ffffff'
+    clusterBkg: '#f5f8fc'
+    clusterBorder: '#b7c5d6'
+    background: '#ffffff'
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 480
+    curve: linear
+    nodeSpacing: 42
+    rankSpacing: 48
+---
+flowchart TD
+  accTitle: Что охватывает тест заголовков
+  accDescr: Пользователь скачивает отчёт через интерфейс и проверку владельца. Тест заголовков вызывает только формирование CSV на одном входе, поэтому не подтверждает интерфейс или контроль доступа.
+  subgraph U[Путь скачивания по условиям примера]
+    A[Кнопка «Скачать CSV»<br/>Не проверена этим тестом]
+    B[Сервер: проверка владельца<br/>Не проверена этим тестом]
+    C[Формирование CSV]
+    A --> B --> C
+  end
+  T[Модульный тест<br/>Один набор входных данных]
+  R[Сравнение заголовков<br/>date, amount]
+  P[Прогон успешен на c7a2f10<br/>Подтверждены только заголовки<br/>на проверенном входе]
+  T -->|Прямой вызов| C
+  C -->|Результат для теста| R
+  R --> P
+  classDef unknown fill:#fff4dc,stroke:#9b6b16,color:#50380c
+  classDef tested fill:#e8f4ef,stroke:#27775f,color:#164735
+  class A,B unknown
+  class T,R,P tested
