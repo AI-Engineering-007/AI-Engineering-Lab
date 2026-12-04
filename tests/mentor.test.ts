@@ -115,6 +115,7 @@ it('validates at preview and apply, returns the same receipt on semantic retry a
   const applied = await put('apply', { raw, fingerprint: preview.fingerprint });
   expect(applied.statusCode).toBe(200);
   expect(store.mentor.history().feedback).toHaveLength(2);
+  expect(store.mentor.history().feedback.map(record => record.question)).toEqual([selection.question, selection.question]);
   expect(store.values()).toEqual(before);
   save('stop-note', 'Другая запись');
   const reordered = JSON.stringify(Object.fromEntries(Object.entries(response).reverse()), null, 2);
@@ -156,7 +157,7 @@ it('marks a response stale at Apply time and stores its reply only by a separate
   expect(store.mentor.previewImport(raw).stale).toContain('Изменилось в пакете');
   expect(store.mentor.history().feedback).toHaveLength(0);
   const saved = await put('stale-feedback', { raw });
-  expect(saved.json()).toMatchObject({ source: 'stale', markdown: response.reply });
+  expect(saved.json()).toMatchObject({ source: 'stale', markdown: response.reply, question: selection.question });
   expect((await put('stale-feedback', { raw })).json()).toEqual(saved.json());
   expect(store.mentor.history().feedback).toHaveLength(1);
   expect(store.mentor.history().exchanges[0].receipt).toBeUndefined();
@@ -221,4 +222,44 @@ it('migrates an S01 database without rewriting learner values, receipts or resum
     expect(store.mentor.history().feedback).toHaveLength(3);
     expect(store.mentor.apply(raw, preview.fingerprint)).toEqual(receipt);
   } finally { store.close(); }
+});
+
+it('saves an Ask question on copy and attaches the mentor answer to it exactly once', async () => {
+  const question = { id: randomUUID(), blockId: 'interview-answer', question: 'Как обосновать вывод?' };
+  const saved = await put('feedback', question);
+  expect(saved.statusCode).toBe(200);
+  expect(saved.json()).toMatchObject({ source: 'ask', scope: blockRef('interview-answer'), question: question.question });
+  expect(saved.json()).not.toHaveProperty('markdown');
+  expect((await put('feedback', question)).json()).toEqual(saved.json());
+  const answered = await put('feedback', { ...question, markdown: 'Назови источник.' });
+  expect(answered.json()).toMatchObject({ ...saved.json(), markdown: 'Назови источник.' });
+  expect((await put('feedback', { ...question, markdown: 'Назови источник.' })).json()).toEqual(answered.json());
+  expect((await put('feedback', question)).json()).toEqual(answered.json());
+  expect((await put('feedback', { ...question, markdown: 'Другой ответ.' })).json().code).toBe('answer_exists');
+  expect((await put('feedback', { ...question, question: 'Другой вопрос' })).json().code).toBe('feedback_conflict');
+  expect((await put('feedback', { id: question.id, question: question.question })).json().code).toBe('feedback_conflict');
+  expect(store.mentor.history().feedback).toEqual([answered.json()]);
+  expect(store.values()['interview-answer'].rowVersion).toBe(0);
+});
+
+it('deletes only the learner’s own Ask question, idempotently and behind CSRF', async () => {
+  const question = { id: randomUUID(), blockId: 'interview-answer', question: 'Удаляемый вопрос', markdown: 'Ответ.' };
+  await put('feedback', question);
+  const remove = (id: string, override = {}) => app.inject({
+    method: 'DELETE', url: `/api/mentor/feedback/${id}`, headers: { host, origin, 'content-type': 'application/json', 'x-csrf-token': token, ...override }, payload: {},
+  });
+  expect((await remove(question.id, { 'x-csrf-token': 'wrong' })).statusCode).toBe(403);
+  expect(store.mentor.history().feedback).toHaveLength(1);
+  expect((await remove(question.id)).json()).toEqual({ id: question.id, deleted: true });
+  expect((await remove(question.id)).json()).toEqual({ id: question.id, deleted: false });
+  expect((await remove('not-a-uuid')).statusCode).toBe(400);
+  expect(store.mentor.history().feedback).toEqual([]);
+  const { context } = request();
+  const raw = JSON.stringify(reply(context));
+  store.mentor.apply(raw, store.mentor.previewImport(raw).fingerprint);
+  const synced = store.mentor.history().feedback[0];
+  const refused = await remove(synced.id);
+  expect(refused.statusCode).toBe(409);
+  expect(refused.json().code).toBe('feedback_not_deletable');
+  expect(store.mentor.history().feedback).toHaveLength(2);
 });

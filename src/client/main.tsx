@@ -1,16 +1,18 @@
-import { StrictMode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BookOpen, Check, CheckCheck, CircleHelp, Compass, FileText, House, Layers3, Menu, MessageCircle, Moon, PanelLeftClose, PanelLeftOpen, RefreshCw, Save, ShieldCheck, Sun, X } from 'lucide-react';
+import { BookOpen, Check, CheckCheck, CircleHelp, Compass, FileText, House, Layers3, Menu, MessageCircle, Moon, PanelLeftClose, PanelLeftOpen, PencilLine, RefreshCw, Save, ShieldCheck, Sun, X } from 'lucide-react';
 import type { Block, Bootstrap, GlossaryCatalog, Lesson, Position } from '../shared/model';
 import { blockLabel, valueRef, type MentorRecommendation } from '../shared/mentor';
 import { Api, bootstrap, downloadText } from './api';
 import { Learner, type Draft } from './learner';
 import { GlossaryList, GlossaryProvider, GlossaryTerm, GlossaryText } from './glossary';
 import { Prose, safeUrl } from './prose';
-import { MentorDialog, type MentorMode } from './mentor';
+import type { MentorMode } from './mentor';
 import './styles.css';
 
 const emptyGlossary: GlossaryCatalog = {};
+// The mentor dialog opens on demand, so its code loads in a separate chunk.
+const MentorDialog = lazy(() => import('./mentor').then(module => ({ default: module.MentorDialog })));
 
 function SaveState({ field, fieldKey, learner }: { field: Draft; fieldKey: string; learner: Learner }) {
   const [copied, setCopied] = useState(false);
@@ -134,11 +136,12 @@ function Workspace({ lesson, learner, drafts, initialPosition, onPosition, api, 
       <div className="lesson-mentor-actions">
         <button onClick={() => openMentor({ kind: 'ask' })}><MessageCircle size={16} aria-hidden="true" />Спросить наставника</button>
         <button onClick={() => openMentor({ kind: 'sync' })}><RefreshCw size={16} aria-hidden="true" />Синхронизация обучения</button>
+        <button onClick={() => openMentor({ kind: 'editor' })}><PencilLine size={16} aria-hidden="true" />Отзыв о уроке для редактора</button>
       </div>
       {positionError && <p role="alert" className="position-error">Не удалось сохранить позицию чтения. <button className="text-button" onClick={() => { void api.position(latestPosition.current).then(() => setPositionError(false)).catch(() => setPositionError(true)); }}>Повторить</button></p>}
       {lesson.sections.map(section => <section key={section.id} id={section.id} className="lesson-section" aria-labelledby={`${section.id}-title`}><div className="section-heading"><h2 id={`${section.id}-title`}>{section.title}</h2><p>{section.summary}</p></div>{section.blocks.map((block, index) => <div id={`block-${block.id}`} tabIndex={-1} key={block.id} className={`content-block block-${block.type}`}>
         <ContentBlock block={block} learner={learner} drafts={drafts} />
-        <button className="text-button block-mentor" aria-label={`Спросить об этом блоке «${blockLabel(block, section.title, index)}»`} onClick={() => openMentor({ kind: 'ask', blockId: block.id })}><MessageCircle size={15} aria-hidden="true" />Спросить об этом блоке</button>
+        <button className="icon-button block-mentor" aria-label={`Спросить об этом блоке: «${blockLabel(block, section.title, index)}»`} data-tooltip="Спросить об этом блоке" onClick={() => openMentor({ kind: 'ask', blockId: block.id })}><MessageCircle size={18} aria-hidden="true" /></button>
       </div>)}</section>)}
       <section id="personal-notes" className="lesson-section"><h2>Личные заметки</h2><TextField fieldKey="lesson-notes" label="Наблюдения, вопросы и ссылки" description="Сохраняй реальные наблюдения; планы и предположения отмечай отдельно." learner={learner} drafts={drafts} /><TextField fieldKey="stop-note" label="Где продолжить" compact learner={learner} drafts={drafts} /><div className="session-end"><Check size={18} aria-hidden="true" /><p>Можно остановиться здесь. Сохранённые ответы и точка чтения останутся до следующей сессии.</p></div></section>
     </main>
@@ -171,8 +174,14 @@ function ReadyApp({ data }: { data: Bootstrap }) {
     if (!menu) return;
     document.querySelector<HTMLElement>('.global-nav a')?.focus();
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { setMenu(false); document.getElementById('mobile-nav-toggle')?.focus(); } };
+    // A press outside the open mobile menu closes it; the toggle button handles its own click.
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!document.getElementById('global-sidebar')?.contains(target) && !document.getElementById('mobile-nav-toggle')?.contains(target)) setMenu(false);
+    };
     window.addEventListener('keydown', escape);
-    return () => window.removeEventListener('keydown', escape);
+    document.addEventListener('pointerdown', outside);
+    return () => { window.removeEventListener('keydown', escape); document.removeEventListener('pointerdown', outside); };
   }, [menu]);
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('lab-theme') ?? 'system'; } catch { return 'system'; } });
   useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem('lab-theme', theme); } catch { /* Theme is an optional browser preference. */ } }, [theme]);
@@ -234,7 +243,7 @@ function ReadyApp({ data }: { data: Bootstrap }) {
       {data.contentWarning && <p className="content-warning" role="status">{data.contentWarning}</p>}{page === 'today'
         ? <Today lesson={data.lesson} position={position} drafts={drafts} learner={learner} openLesson={() => navigate('lesson')} recommendation={currentRecommendation} followRecommendation={followRecommendation} />
         : <Workspace key={targetBlock ?? 'workspace'} lesson={data.lesson} learner={learner} drafts={drafts} initialPosition={destination} onPosition={setPosition} api={api} openMentor={setMentor} targetBlock={targetBlock} />}
-      {mentor && <MentorDialog mode={mentor} onClose={() => setMentor(null)} onRecommendation={setRecommendation} api={api} lesson={data.lesson} learner={learner} drafts={drafts} />}
+      {mentor && <Suspense fallback={null}><MentorDialog mode={mentor} onClose={() => setMentor(null)} onRecommendation={setRecommendation} api={api} lesson={data.lesson} glossary={data.glossary ?? emptyGlossary} learner={learner} drafts={drafts} /></Suspense>}
       </div></div></GlossaryProvider>;
 }
 

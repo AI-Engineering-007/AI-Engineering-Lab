@@ -3,8 +3,8 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { positionSchema, saveValueSchema } from '../shared/model.js';
-import { applySchema, askSelectionSchema, exportSchema, freeFeedbackSchema, importTextSchema, mentorSelectionSchema } from '../shared/mentor.js';
-import type { ZodType } from 'zod';
+import { applySchema, exportSchema, freeFeedbackSchema, importTextSchema, mentorSelectionSchema } from '../shared/mentor.js';
+import { z, type ZodType } from 'zod';
 import { Store, StoreError } from './store.js';
 import { responseSchemaJson } from './mentor.js';
 
@@ -58,8 +58,8 @@ export async function createApp(options: { store: Store; origin: string; fronten
   const mentorLimits = { bodyLimit: 2 * 1024 * 1024 };
   app.get('/api/mentor/history', async () => store.mentor.history());
   app.get('/api/mentor/schema', async (_request, reply) => reply.type('application/json').send(responseSchemaJson));
-  app.put('/api/mentor/ask', async request => store.mentor.ask(mentorInput(askSelectionSchema, request.body)));
   app.put('/api/mentor/feedback', async request => store.mentor.saveAsk(mentorInput(freeFeedbackSchema, request.body)));
+  app.delete('/api/mentor/feedback/:id', async request => store.mentor.deleteAsk(mentorInput(z.uuid(), (request.params as { id: string }).id)));
   app.put('/api/mentor/context', async request => store.mentor.previewExport(mentorInput(mentorSelectionSchema, request.body)));
   app.put('/api/mentor/requests', async request => store.mentor.export(mentorInput(exportSchema, request.body)));
   app.put('/api/mentor/preview', mentorLimits, async request => store.mentor.previewImport(mentorInput(importTextSchema, request.body).raw));
