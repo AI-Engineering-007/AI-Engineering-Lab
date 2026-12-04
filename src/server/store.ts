@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, openSync, readFileSync, unlinkSync, writeFileSync, closeSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { glossaryCatalogSchema, glossaryTermSchema, initialValues, lessonSchema, type GlossaryCatalog, type LearnerValue, type Lesson, type Position } from '../shared/model.js';
+import { exerciseResultKey, glossaryCatalogSchema, glossaryTermSchema, initialValues, lessonSchema, type GlossaryCatalog, type LearnerValue, type Lesson, type Position } from '../shared/model.js';
 import { contentHash, refineRecoveryContent, type InstalledContent } from './content-refinement.js';
 import { mentorMigration, MentorStore } from './mentor.js';
 import { StoreError } from './store-error.js';
@@ -126,6 +126,12 @@ export class Store {
       const stored = this.db.prepare('SELECT document, hash FROM lessons LIMIT 1').get() as { document: string; hash: string };
       if (sha(stored.document) !== stored.hash) throw new Error('Content checksum не совпадает.');
       this.lesson = lessonSchema.parse(JSON.parse(stored.document));
+      // Installations made before exercise result fields existed get them empty. No other value is added or changed.
+      const resultKeys = this.lesson.sections.flatMap(s => s.blocks.flatMap(b => b.type === 'exercise' ? [exerciseResultKey(b.id)] : []));
+      const missing = resultKeys.filter(key => !this.db.prepare('SELECT 1 FROM learner_values WHERE key = ?').get(key));
+      if (missing.length) this.transact(() => {
+        for (const key of missing) this.db.prepare('INSERT INTO learner_values (key, lesson_id, kind, value, content_revision) VALUES (?, ?, ?, ?, ?)').run(key, this.lesson.id, 'text', '', this.lesson.revision);
+      });
       const terms = (this.db.prepare('SELECT document FROM glossary_entries').all() as { document: string }[]).map(row => glossaryTermSchema.parse(JSON.parse(row.document)));
       this.glossary = Object.fromEntries(terms.map(term => [term.id, term]));
       for (const block of this.lesson.sections.flatMap(s => s.blocks)) if (block.type === 'glossary' && block.termIds?.some(id => !this.glossary[id])) throw new Error('Урок ссылается на отсутствующий термин.');

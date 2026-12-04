@@ -44,7 +44,7 @@ export const lessonSchema = z.object({
   outcomes: z.array(text).min(1), projectContext: text,
   sections: z.array(z.object({ id: text, title: text, summary: text, blocks: z.array(blockSchema).min(1) }).strict()).min(1),
 }).strict().superRefine((lesson, ctx) => {
-  const ids = [...lesson.sections.map(s => s.id), ...lesson.sections.flatMap(s => s.blocks.map(b => b.id)), 'lesson-notes', 'stop-note'];
+  const ids = [...lesson.sections.map(s => s.id), ...lesson.sections.flatMap(s => s.blocks.flatMap(b => b.type === 'exercise' ? [b.id, exerciseResultKey(b.id)] : [b.id])), 'lesson-notes', 'stop-note'];
   if (new Set(ids).size !== ids.length) ctx.addIssue({ code: 'custom', message: 'Lesson IDs must be unique' });
   for (const section of lesson.sections) for (const block of section.blocks) {
     if (block.type === 'glossary' && (lesson.schemaVersion === 'lesson-s01/2' ? !block.termIds : !block.terms)) ctx.addIssue({ code: 'custom', message: 'Glossary representation must match lesson schemaVersion' });
@@ -68,12 +68,15 @@ export const saveValueSchema = z.object({
 }).strict();
 export const positionSchema = z.object({ sectionId: z.string().max(100), ratio: z.number().min(0).max(1) }).strict();
 
+// The learner writes the result of an exercise right under it. The field is a text value next to the task status.
+export const exerciseResultKey = (exerciseId: string) => `${exerciseId}-result`;
+
 export function initialValues(lesson: Lesson): { key: string; kind: 'text' | 'task'; value: string }[] {
   return [
     { key: 'lesson-notes', kind: 'text', value: '' },
     { key: 'stop-note', kind: 'text', value: '' },
     ...lesson.sections.flatMap(s => s.blocks.flatMap<{ key: string; kind: 'text' | 'task'; value: string }>(b => {
-      if (b.type === 'exercise') return [{ key: b.id, kind: 'task' as const, value: b.initialStatus }];
+      if (b.type === 'exercise') return [{ key: b.id, kind: 'task' as const, value: b.initialStatus }, { key: exerciseResultKey(b.id), kind: 'text' as const, value: '' }];
       if (b.type === 'open-question' || b.type === 'reflection' || b.type === 'evidence') return [{ key: b.id, kind: 'text' as const, value: '' }];
       return [];
     })),

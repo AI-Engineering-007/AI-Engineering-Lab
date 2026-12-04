@@ -11,7 +11,7 @@ test.describe('history saved before questions were stored', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto(`${lab.url}/#/lesson/knowledge-and-interview`);
-    const trigger = page.locator('#block-interview-answer').getByRole('button', { name: /Спросить об этом блоке/ });
+    const trigger = page.locator('#block-interview-answer').getByRole('button', { name: /Вопрос или замечание к блоку/ });
     const box = await trigger.boundingBox();
     expect(box!.width).toBeGreaterThanOrEqual(44);
     expect(box!.height).toBeGreaterThanOrEqual(44);
@@ -40,7 +40,6 @@ test.describe('lesson feedback for the editor after an earlier installation', ()
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto(`${lab.url}/#/lesson`);
     await expect(page.locator('#interview-answer')).toHaveValue('Fixture answer saved before refinement');
-    await expect(page.locator('#lesson-notes')).toHaveValue('Fixture note saved before refinement');
     const { csrfToken, lesson } = await (await page.request.get(`${lab.url}/api/bootstrap`)).json() as { csrfToken: string; lesson: { revision: string } };
     const save = (body: object) => page.request.put(`${lab.url}/api/mentor/feedback`, { headers: { origin: lab.url, 'x-csrf-token': csrfToken }, data: body });
     expect((await save({ id: randomUUID(), blockId: 'cross-check-claims', question: 'Сколько Claims достаточно для решения?', markdown: 'Одного-двух, которые влияют на ближайший шаг.' })).ok()).toBe(true);
@@ -52,7 +51,7 @@ test.describe('lesson feedback for the editor after an earlier installation', ()
     await expect(comment).toBeFocused();
     await expect(dialog.getByRole('heading', { name: 'Вопросы по ходу урока (2)' })).toBeVisible();
     await expect(dialog.getByText('Выбрано 2 из 2.', { exact: false })).toBeHidden();
-    await dialog.locator('details.mentor-history > summary').click();
+    await dialog.getByRole('heading', { name: 'Вопросы по ходу урока (2)' }).click();
     await expect(dialog.getByText('Выбрано 2 из 2.', { exact: false })).toBeVisible();
     const boxes = dialog.getByRole('checkbox');
     await expect(boxes).toHaveCount(2);
@@ -72,7 +71,7 @@ test.describe('lesson feedback for the editor after an earlier installation', ()
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Отзыв о уроке для редактора' }).click();
     await expect(comment).toHaveValue('Потерял нить в разборе примера.');
-    await dialog.locator('details.mentor-history > summary').click();
+    await dialog.getByRole('heading', { name: 'Вопросы по ходу урока (2)' }).click();
     await expect(boxes.nth(0)).not.toBeChecked();
     await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('Clipboard unavailable')); });
     await dialog.getByRole('button', { name: 'Копировать промпт' }).click();
@@ -93,7 +92,7 @@ test.describe('lesson feedback for the editor after an earlier installation', ()
     await page.mouse.click(350, 700);
     await expect(page.locator('#global-sidebar')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Открыть меню' })).toHaveAttribute('aria-expanded', 'false');
-    await page.locator('#block-return-after-break').getByRole('button', { name: /Спросить об этом блоке/ }).scrollIntoViewIfNeeded();
+    await page.locator('#block-return-after-break').getByRole('button', { name: /Вопрос или замечание к блоку/ }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${screenshots}/refinement-lesson-mobile.png` });
   });
 });

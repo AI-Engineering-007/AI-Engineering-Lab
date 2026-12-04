@@ -86,7 +86,14 @@ test.describe('existing installation', () => {
     expect(state.position).toEqual({ sectionId: 'mental-model', ratio: .2 });
     await page.goto(`${lab.url}/#/lesson`);
     await expect(page.getByLabel('Мой ответ для интервью', { exact: true })).toHaveValue('Fixture answer saved before refinement');
-    await expect(page.getByLabel('Наблюдения, вопросы и ссылки', { exact: true })).toHaveValue('Fixture note saved before refinement');
+    // The notes section is gone from the lesson; its saved text stays and opens in the editor feedback dialog.
+    expect(state.values['lesson-notes'].value).toBe('Fixture note saved before refinement');
+    await expect(page.locator('#lesson-notes')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Отзыв о уроке для редактора' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Отзыв о уроке для редактора' });
+    await dialog.getByRole('heading', { name: 'Прежние личные заметки' }).click();
+    await expect(dialog.getByText('Fixture note saved before refinement')).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(page.locator('#block-recovery-procedure ol > li')).toHaveCount(6);
   });
 });

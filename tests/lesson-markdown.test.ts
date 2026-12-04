@@ -117,3 +117,28 @@ it('exports the lesson installed in SQLite, not a changed seed file', () => {
   expect(markdown).toContain(`# ${installed.title}`);
   expect(markdown).not.toMatch(/seed-only-revision|Заголовок только в seed/);
 });
+
+it('adds remarks grouped by block and the former notes only when the learner includes them', () => {
+  saveLearnerData();
+  const { lesson, glossary } = store;
+  const remarks = [
+    { blockId: 'cross-check-claims', text: 'Не хватает примера.', contentRevision: lesson.revision },
+    { blockId: 'return-after-break', text: 'Слишком длинный абзац.', contentRevision: 'brownfield-context-recovery-3' },
+  ];
+  const prompt = editorRequestPrompt(lesson, glossary, principles, { comment: '', questions: [], remarks });
+  const section = prompt.slice(prompt.indexOf('## Замечания ученика к блокам'), prompt.indexOf('## Что сделать'));
+  const positions = ['`return-after-break`', 'Слишком длинный абзац.', '`cross-check-claims`', 'Не хватает примера.'].map(text => section.indexOf(text));
+  expect(positions.every(index => index >= 0)).toBe(true);
+  expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+  expect(section).toContain('оставлено к версии `brownfield-context-recovery-3`');
+  expect(prompt).toContain('По каждому вопросу и замечанию ученика');
+  expect(prompt).not.toContain('## Заметки ученика');
+  expect(prompt).toContain('Личные ответы на задания, заметки, статусы');
+  expect(prompt).not.toMatch(/PRIVATE_/);
+
+  const withNotes = editorRequestPrompt(lesson, glossary, principles, { comment: '', questions: [], notes: 'Раздел → «цитата» → мешает' });
+  expect(withNotes).toContain('## Заметки ученика');
+  expect(withNotes).toContain('<learner-notes>\n\nРаздел → «цитата» → мешает\n\n</learner-notes>');
+  expect(withNotes).toContain('Личные ответы на задания, статусы');
+  expect(withNotes).toContain('По каждому вопросу и замечанию ученика');
+});
