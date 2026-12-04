@@ -263,3 +263,21 @@ it('deletes only the learner’s own Ask question, idempotently and behind CSRF'
   expect(refused.json().code).toBe('feedback_not_deletable');
   expect(store.mentor.history().feedback).toHaveLength(2);
 });
+
+it('saves a remark for the editor once per id, keeps it apart from questions and lets the learner delete it', async () => {
+  const remark = { id: randomUUID(), blockId: 'return-after-break', text: 'Непонятно, к чему пример.' };
+  const saved = await put('remarks', remark);
+  expect(saved.statusCode).toBe(200);
+  expect(saved.json()).toMatchObject({ source: 'remark', scope: blockRef('return-after-break'), remark: remark.text, contentRevision: store.lesson.revision });
+  expect(saved.json()).not.toHaveProperty('question');
+  expect((await put('remarks', remark)).json()).toEqual(saved.json());
+  expect((await put('remarks', { ...remark, text: 'Другой текст' })).json().code).toBe('feedback_conflict');
+  expect((await put('remarks', { ...remark, id: randomUUID(), text: '   ' })).statusCode).toBe(400);
+  expect((await put('remarks', { ...remark, id: randomUUID(), blockId: 'no-such-block' })).json().code).toBe('unknown_block');
+  expect((await put('remarks', remark, { 'x-csrf-token': 'wrong' })).statusCode).toBe(403);
+  expect(store.mentor.history().feedback).toEqual([saved.json()]);
+  const removed = await app.inject({ method: 'DELETE', url: `/api/mentor/feedback/${remark.id}`, headers: { host, origin, 'content-type': 'application/json', 'x-csrf-token': token }, payload: {} });
+  expect(removed.json()).toEqual({ id: remark.id, deleted: true });
+  expect(store.mentor.history().feedback).toEqual([]);
+  expect(store.values()['lesson-notes'].rowVersion).toBe(0);
+});
