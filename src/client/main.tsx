@@ -11,8 +11,6 @@ import type { MentorMode } from './mentor';
 import './styles.css';
 
 const emptyGlossary: GlossaryCatalog = {};
-const notesDescription = 'Сохраняй реальные наблюдения; планы и предположения отмечай отдельно.\n\nЗамечания к тексту урока тоже записывай здесь по ходу чтения, каждое с новой строки: раздел → короткая цитата → что непонятно или мешает → идея исправления, если она есть. Чтобы передать все замечания редактору, нажми «Копировать заметки» и вставь текст одним сообщением.';
-const notesPlaceholder = 'Раздел → «короткая цитата» → что непонятно или мешает → идея исправления (необязательно)';
 // The mentor dialog opens on demand, so its code loads in a separate chunk.
 const MentorDialog = lazy(() => import('./mentor').then(module => ({ default: module.MentorDialog })));
 
@@ -30,22 +28,14 @@ function SaveState({ field, fieldKey, learner }: { field: Draft; fieldKey: strin
   </div>;
 }
 
-function CopyField({ fieldKey, text, label }: { fieldKey: string; text: string; label: string }) {
-  const [state, setState] = useState<'idle' | 'copied' | 'selected'>('idle');
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(text); setState('copied'); }
-    catch { const element = document.getElementById(fieldKey); if (element instanceof HTMLTextAreaElement) { element.focus(); element.select(); } setState('selected'); }
-  };
-  return <div className="recovery-actions field-copy"><button className="text-button" disabled={!text.trim()} onClick={() => void copy()}>{label}</button>{state !== 'idle' && <span role="status">{state === 'copied' ? 'Скопировано' : 'Текст выделен. Скопируй его вручную.'}</span>}</div>;
-}
-
-type FieldProps = { fieldKey: string; label: string; description?: string; placeholder?: string; compact?: boolean; copyLabel?: string; learner: Learner; drafts: Record<string, Draft> };
-function TextField({ fieldKey, label, description, placeholder, compact, copyLabel, learner, drafts }: FieldProps) {
+// A field is named either by its own visible label or, when a heading above already names it, by that heading (`labelledBy`).
+type FieldProps = { fieldKey: string; label?: string; labelledBy?: string; describedBy?: string; description?: string; placeholder?: string; compact?: boolean; learner: Learner; drafts: Record<string, Draft> };
+function TextField({ fieldKey, label, labelledBy, describedBy, description, placeholder, compact, learner, drafts }: FieldProps) {
+  const describedByIds = [describedBy, description && `${fieldKey}-description`].filter(Boolean).join(' ') || undefined;
   return <div className={`text-field ${compact ? 'compact' : ''}`}>
-    <label htmlFor={fieldKey}>{label}</label>{description && <div className="field-description" id={`${fieldKey}-description`}><Prose>{description}</Prose></div>}
-    <textarea id={fieldKey} value={drafts[fieldKey].text} maxLength={50_000} rows={compact ? 3 : 6} placeholder={placeholder ?? 'Запиши своими словами…'} aria-describedby={description ? `${fieldKey}-description` : undefined} onChange={event => learner.edit(fieldKey, event.target.value)} onBlur={() => { if (drafts[fieldKey].status === 'dirty') void learner.flush(fieldKey); }} />
+    {label && <label htmlFor={fieldKey}>{label}</label>}{description && <div className="field-description" id={`${fieldKey}-description`}><Prose>{description}</Prose></div>}
+    <textarea id={fieldKey} value={drafts[fieldKey].text} maxLength={50_000} rows={compact ? 3 : 6} placeholder={placeholder ?? 'Запиши своими словами…'} aria-labelledby={labelledBy} aria-describedby={describedByIds} onChange={event => learner.edit(fieldKey, event.target.value)} onBlur={() => { if (drafts[fieldKey].status === 'dirty') void learner.flush(fieldKey); }} />
     <SaveState field={drafts[fieldKey]} fieldKey={fieldKey} learner={learner} />
-    {copyLabel && <CopyField fieldKey={fieldKey} text={drafts[fieldKey].text} label={copyLabel} />}
   </div>;
 }
 
@@ -61,8 +51,9 @@ function ContentBlock({ block, learner, drafts }: { block: Block; learner: Learn
       <h3><GlossaryText>{block.title}</GlossaryText></h3><p className="exercise-objective"><strong>Учебная цель</strong><GlossaryText>{block.objective}</GlossaryText></p><Prose>{block.instructions}</Prose><div className="artifact"><FileText size={18} aria-hidden="true" /><div><strong>Ожидаемый результат</strong><p><GlossaryText>{block.artifact}</GlossaryText></p></div></div><details className="criteria"><summary>Критерии выполнения</summary><ul>{block.criteria.map(item => <li key={item}><GlossaryText>{item}</GlossaryText></li>)}</ul></details>{block.provenance && <p className="provenance">{block.provenance}</p>}<SaveState field={drafts[block.id]} fieldKey={block.id} learner={learner} />
     </article>;
     case 'open-question': return <div className="question-block"><div className="question-heading"><CircleHelp size={20} aria-hidden="true" /><h3><GlossaryText>{block.title}</GlossaryText></h3></div><Prose>{block.prompt}</Prose><TextField fieldKey={block.id} label={block.id === 'interview-answer' ? 'Мой ответ для интервью' : 'Мой ответ'} learner={learner} drafts={drafts} /><details className="answer-hint"><summary>На что обратить внимание</summary><Prose>{block.hint}</Prose></details></div>;
-    case 'reflection': return <div><h3>{block.title}</h3><ul className="reflection-prompts">{block.prompts.map(prompt => <li key={prompt}>{prompt}</li>)}</ul><TextField fieldKey={block.id} label="Моя рефлексия" learner={learner} drafts={drafts} /></div>;
-    case 'evidence': return <div className="evidence-block"><h3>{block.title}</h3><TextField fieldKey={block.id} label="Мои материалы проверки" description={block.prompt} placeholder="Утверждение · источник · проверка · наблюдение · ограничения" learner={learner} drafts={drafts} /></div>;
+    // The block title already names the field, so no second label repeats it.
+    case 'reflection': return <div><h3 id={`${block.id}-title`}>{block.title}</h3><ul className="reflection-prompts" id={`${block.id}-prompts`}>{block.prompts.map(prompt => <li key={prompt}>{prompt}</li>)}</ul><TextField fieldKey={block.id} labelledBy={`${block.id}-title`} describedBy={`${block.id}-prompts`} learner={learner} drafts={drafts} /></div>;
+    case 'evidence': return <div className="evidence-block"><h3 id={`${block.id}-title`}>{block.title}</h3><TextField fieldKey={block.id} labelledBy={`${block.id}-title`} description={block.prompt} placeholder="Утверждение · источник · проверка · наблюдение · ограничения" learner={learner} drafts={drafts} /></div>;
   }
 }
 
@@ -153,9 +144,10 @@ function Workspace({ lesson, learner, drafts, initialPosition, onPosition, api, 
       {positionError && <p role="alert" className="position-error">Не удалось сохранить позицию чтения. <button className="text-button" onClick={() => { void api.position(latestPosition.current).then(() => setPositionError(false)).catch(() => setPositionError(true)); }}>Повторить</button></p>}
       {lesson.sections.map(section => <section key={section.id} id={section.id} className="lesson-section" aria-labelledby={`${section.id}-title`}><div className="section-heading"><h2 id={`${section.id}-title`}>{section.title}</h2><p>{section.summary}</p></div>{section.blocks.map((block, index) => <div id={`block-${block.id}`} tabIndex={-1} key={block.id} className={`content-block block-${block.type}`}>
         <ContentBlock block={block} learner={learner} drafts={drafts} />
-        <button className="icon-button block-mentor" aria-label={`Спросить об этом блоке: «${blockLabel(block, section.title, index)}»`} data-tooltip="Спросить об этом блоке" onClick={() => openMentor({ kind: 'ask', blockId: block.id })}><MessageCircle size={18} aria-hidden="true" /></button>
+        <button className="icon-button block-mentor" aria-label={`Вопрос или замечание к блоку «${blockLabel(block, section.title, index)}»`} data-tooltip="Вопрос или замечание" onClick={() => openMentor({ kind: 'ask', blockId: block.id })}><MessageCircle size={18} aria-hidden="true" /></button>
       </div>)}</section>)}
-      <section id="personal-notes" className="lesson-section"><h2>Личные заметки</h2><TextField fieldKey="lesson-notes" label="Наблюдения, вопросы и ссылки" description={notesDescription} placeholder={notesPlaceholder} copyLabel="Копировать заметки" learner={learner} drafts={drafts} /><TextField fieldKey="stop-note" label="Где продолжить" compact learner={learner} drafts={drafts} /><div className="session-end"><Check size={18} aria-hidden="true" /><p>Можно остановиться здесь. Сохранённые ответы и точка чтения останутся до следующей сессии.</p></div></section>
+      {/* Remarks for the editor are left at a block; the former notes stay saved and open in «Отзыв о уроке для редактора». */}
+      <div className="session-end"><Check size={18} aria-hidden="true" /><p>Можно остановиться здесь. Сохранённые ответы и точка чтения останутся до следующей сессии.</p></div>
     </main>
   </div>;
 }

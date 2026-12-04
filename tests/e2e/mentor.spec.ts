@@ -30,11 +30,11 @@ test('asks at a block with one copy action, saves the question on copy and attac
   const block = page.locator('#block-interview-answer');
   const learnerAnswer = block.locator('textarea');
   await learnerAnswer.fill('Личный черновик. Остаётся в уроке.');
-  const trigger = block.getByRole('button', { name: /Спросить об этом блоке/ });
+  const trigger = block.getByRole('button', { name: /Вопрос или замечание к блоку/ });
   await expect(trigger).toHaveText('');
   await trigger.hover();
   await expect.poll(() => trigger.evaluate(element => getComputedStyle(element, '::after').opacity)).toBe('1');
-  expect(await trigger.evaluate(element => getComputedStyle(element, '::after').content)).toBe('"Спросить об этом блоке"');
+  expect(await trigger.evaluate(element => getComputedStyle(element, '::after').content)).toBe('"Вопрос или замечание"');
   await trigger.focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Спросить наставника' });

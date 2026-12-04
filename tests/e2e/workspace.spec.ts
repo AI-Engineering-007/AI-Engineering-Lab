@@ -24,22 +24,24 @@ test('fresh Today, self-contained lesson, glossary and screenshots', async ({ pa
 });
 
 test('answers, notes, tasks and reading position survive browser reload and server restart', async ({ page, request, lab }) => {
+  await page.goto(lab.url);
+  await page.getByLabel('Где продолжить', { exact: true }).fill('Test fixture: review one unknown.');
+  await saved(request, lab.url, 'stop-note', 'Test fixture: review one unknown.');
   await page.goto(`${lab.url}/#/lesson`);
+  await expect(page.getByLabel('Где продолжить')).toHaveCount(0);
   await page.getByLabel('Статус: Получи сводку Multica').selectOption('completed');
   await page.getByLabel('Мой ответ для интервью', { exact: true }).fill('Test fixture: verify selected claims and preserve provenance.');
-  await page.getByLabel('Наблюдения, вопросы и ссылки', { exact: true }).fill('Test fixture note, not a real project finding.');
-  await page.getByLabel('Моя рефлексия', { exact: true }).fill('Test fixture reflection.');
-  await page.getByLabel('Где продолжить', { exact: true }).fill('Test fixture: review one unknown.');
+  // The block heading names the reflection field; no second label repeats it.
+  await page.getByRole('textbox', { name: 'После практики сохрани собственное рассуждение.', exact: true }).fill('Test fixture reflection.');
   await saved(request, lab.url, 'interview-answer', 'Test fixture: verify selected claims and preserve provenance.');
-  await saved(request, lab.url, 'lesson-notes', 'Test fixture note, not a real project finding.');
   await saved(request, lab.url, 'recovery-reflection', 'Test fixture reflection.');
-  await saved(request, lab.url, 'stop-note', 'Test fixture: review one unknown.');
   await saved(request, lab.url, 'obtain-summary', 'completed');
   await page.getByRole('link', { name: 'Как провести восстановление', exact: true }).click();
   await expect.poll(async () => (await (await request.get(`${lab.url}/api/bootstrap`)).json()).position?.sectionId).toBe('recovery-process');
   await lab.restart(); await page.reload();
   await expect(page.getByLabel('Мой ответ для интервью', { exact: true })).toHaveValue('Test fixture: verify selected claims and preserve provenance.');
-  await expect(page.getByLabel('Наблюдения, вопросы и ссылки', { exact: true })).toHaveValue('Test fixture note, not a real project finding.');
+  await expect(page.getByRole('textbox', { name: 'После практики сохрани собственное рассуждение.', exact: true })).toHaveValue('Test fixture reflection.');
+  await expect(page.getByRole('textbox', { name: 'Материалы проверки', exact: true })).toBeVisible();
   await expect(page.getByLabel('Статус: Получи сводку Multica')).toHaveValue('completed');
   await expect(page.locator('.lesson-outline a[aria-current]')).toHaveText('Как провести восстановление');
   await page.getByRole('link', { name: 'Сегодня', exact: true }).click();

@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import {
   blockLabel, blockRef, lessonRef, mentorLearningGoal, mentorResponseSchema, mentorRules, valueRef,
-  type exportSchema, type freeFeedbackSchema, type MentorContext, type MentorExport, type MentorFeedback,
+  type exportSchema, type freeFeedbackSchema, type remarkSchema, type MentorContext, type MentorExport, type MentorFeedback,
   type MentorHistory, type MentorPreview, type MentorReceipt, type MentorRecommendation, type MentorResponse,
   type MentorSelection, type MentorTarget, type NextAction,
 } from '../shared/mentor.js';
@@ -311,12 +311,24 @@ export class MentorStore {
     });
   }
 
-  // Only the learner's own Ask questions can be deleted. Sync feedback stays linked to its import receipt.
-  deleteAsk(id: string) {
+  // Saves a remark for the editor. Repeating the same request returns the same record.
+  saveRemark(input: z.infer<typeof remarkSchema>) {
+    return this.transact(() => {
+      const fingerprint = hash(['remark', input]);
+      const old = this.existingFeedback(input.id, fingerprint);
+      if (old) return old;
+      const context = this.lessonContext(input.blockId);
+      const scope = context.targets.length === 1 && input.blockId ? context.targets[0].ref : context.ref;
+      return this.writeFeedback({ id: input.id, source: 'remark', scope, remark: input.text, createdAt: new Date().toISOString(), contentRevision: context.revision }, fingerprint);
+    });
+  }
+
+  // Only the learner's own Ask questions and remarks can be deleted. Sync feedback stays linked to its import receipt.
+  deleteOwn(id: string) {
     return this.transact(() => {
       const row = this.db.prepare('SELECT record_json FROM mentor_feedback WHERE id = ?').get(id) as { record_json: string } | undefined;
       if (!row) return { id, deleted: false };
-      if (parse<MentorFeedback>(row.record_json).source !== 'ask') return conflict('feedback_not_deletable', 'Удалить можно только свой вопрос наставнику. Записи синхронизации связаны с квитанцией импорта.');
+      if (!['ask', 'remark'].includes(parse<MentorFeedback>(row.record_json).source)) return conflict('feedback_not_deletable', 'Удалить можно только свой вопрос наставнику или замечание. Записи синхронизации связаны с квитанцией импорта.');
       this.db.prepare('DELETE FROM mentor_feedback WHERE id = ?').run(id);
       return { id, deleted: true };
     });
