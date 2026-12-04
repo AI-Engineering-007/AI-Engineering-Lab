@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { editorRequestPrompt } from '../shared/lesson-markdown';
 import { lessonRef, type MentorFeedback } from '../shared/mentor';
 import type { GlossaryCatalog, Lesson } from '../shared/model';
@@ -17,7 +17,6 @@ export function LessonFeedback({ lesson, glossary }: { lesson: Lesson; glossary:
   const [comment, setComment] = useState(draft.comment);
   const [excluded, setExcluded] = useState(() => new Set(draft.excluded));
   const [principles, setPrinciples] = useState<string>();
-  const heading = useId();
   useEffect(() => {
     let alive = true;
     // The agreed guidelines are loaded only when this dialog opens.
@@ -45,8 +44,8 @@ export function LessonFeedback({ lesson, glossary }: { lesson: Lesson; glossary:
 
   return <>
     <label className="mentor-field">Что не сработало в уроке (необязательно)<textarea data-mentor-focus value={comment} rows={3} maxLength={4000} placeholder="Например: потерял нить в разборе примера" onChange={event => setComment(event.target.value)} /></label>
-    <section className="mentor-section" aria-labelledby={heading}>
-      <h3 id={heading}>Вопросы по ходу урока</h3>
+    <details className="mentor-section mentor-history">
+      <summary><h3>Вопросы по ходу урока{history && <span className="mentor-history-count"> ({questions.length})</span>}</h3></summary>
       {!history && !error && <p role="status">Загружаю вопросы…</p>}
       {error && <p role="alert">{error} <button className="text-button" onClick={retry}>Повторить</button></p>}
       {history && !questions.length && <p>Сохранённых вопросов к этому уроку пока нет.</p>}
@@ -62,7 +61,7 @@ export function LessonFeedback({ lesson, glossary }: { lesson: Lesson; glossary:
           </li>)}
         </ul>
       </>}
-    </section>
+    </details>
     {prompt
       ? <CopyText value={prompt} label="Полный запрос" name={`${lesson.id}-editor-request.md`} />
       : !error && <p role="status">Готовлю запрос…</p>}

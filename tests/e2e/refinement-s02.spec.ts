@@ -17,6 +17,8 @@ test.describe('history saved before questions were stored', () => {
     expect(box!.height).toBeGreaterThanOrEqual(44);
     await trigger.click();
     const dialog = page.getByRole('dialog', { name: 'Спросить наставника' });
+    await expect(dialog.getByRole('heading', { name: 'Вопросы и ответы (1)' })).toBeVisible();
+    await dialog.locator('details.mentor-history > summary').click();
     const item = dialog.locator('.mentor-history-item');
     await expect(item).toHaveCount(1);
     await expect(item.locator('.mentor-question')).toHaveText('Вопрос неизвестен');
@@ -48,6 +50,9 @@ test.describe('lesson feedback for the editor after an earlier installation', ()
     const dialog = page.getByRole('dialog', { name: 'Отзыв о уроке для редактора' });
     const comment = dialog.getByLabel(/Что не сработало в уроке/);
     await expect(comment).toBeFocused();
+    await expect(dialog.getByRole('heading', { name: 'Вопросы по ходу урока (2)' })).toBeVisible();
+    await expect(dialog.getByText('Выбрано 2 из 2.', { exact: false })).toBeHidden();
+    await dialog.locator('details.mentor-history > summary').click();
     await expect(dialog.getByText('Выбрано 2 из 2.', { exact: false })).toBeVisible();
     const boxes = dialog.getByRole('checkbox');
     await expect(boxes).toHaveCount(2);
@@ -67,6 +72,7 @@ test.describe('lesson feedback for the editor after an earlier installation', ()
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Отзыв о уроке для редактора' }).click();
     await expect(comment).toHaveValue('Потерял нить в разборе примера.');
+    await dialog.locator('details.mentor-history > summary').click();
     await expect(boxes.nth(0)).not.toBeChecked();
     await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('Clipboard unavailable')); });
     await dialog.getByRole('button', { name: 'Копировать промпт' }).click();
@@ -81,6 +87,12 @@ test.describe('lesson feedback for the editor after an earlier installation', ()
     await page.goto(`${lab.url}/#/lesson`);
     await expect(page.getByRole('button', { name: 'Отзыв о уроке для редактора' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // The mobile menu closes on a press outside it, like the dialogs.
+    await page.getByRole('button', { name: 'Открыть меню' }).click();
+    await expect(page.locator('#global-sidebar')).toBeVisible();
+    await page.mouse.click(350, 700);
+    await expect(page.locator('#global-sidebar')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Открыть меню' })).toHaveAttribute('aria-expanded', 'false');
     await page.locator('#block-orientation-theory').getByRole('button', { name: /Спросить об этом блоке/ }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${screenshots}/refinement-lesson-mobile.png` });
   });

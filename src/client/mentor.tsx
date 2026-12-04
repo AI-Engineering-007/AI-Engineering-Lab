@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, Copy, Trash2, X } from 'lucide-react';
 import { askMentorPrompt } from '../shared/lesson-markdown';
 import { blockRef, lessonRef, type MentorExport, type MentorFeedback, type MentorPreview, type MentorReceipt, type MentorRecommendation, type MentorSelection } from '../shared/mentor';
@@ -82,31 +82,29 @@ function AddAnswer({ api, record, onSaved }: { api: Api; record: MentorFeedback;
   </details>;
 }
 
-function DeleteQuestion({ api, record, onDeleted }: { api: Api; record: MentorFeedback; onDeleted: () => void }) {
-  const [confirming, setConfirming] = useState(false);
-  const operation = useOperation();
-  if (!confirming) return <button className="text-button mentor-delete" aria-label={`Удалить вопрос «${record.question}»`} onClick={() => setConfirming(true)}><Trash2 size={14} aria-hidden="true" />Удалить</button>;
-  return <div className="mentor-confirm" role="group" aria-label="Подтверждение удаления">
-    <span>Удалить вопрос и ответ наставника? Отменить удаление нельзя.</span>
-    <button className="text-button" disabled={operation.busy} onClick={() => void operation.run(async () => {
-      await api.delete(`/api/mentor/feedback/${record.id}`);
-      answerDrafts.delete(record.id);
-      onDeleted();
-    })}>Да, удалить</button>
-    <button className="text-button" disabled={operation.busy} onClick={() => setConfirming(false)}>Отмена</button>
-    {operation.error && <p className="mentor-error" role="alert">{operation.error}</p>}
-  </div>;
-}
-
 function HistoryItem({ api, lesson, record, onChange }: { api: Api; lesson: Lesson; record: MentorFeedback; onChange: () => void }) {
   const own = record.source === 'ask' && Boolean(record.question);
+  const [confirming, setConfirming] = useState(false);
+  const operation = useOperation();
   return <li className="mentor-history-item">
-    <p className={`mentor-question ${record.question ? '' : 'unknown'}`}>{record.question ?? 'Вопрос неизвестен'}</p>
+    <div className="mentor-question-row">
+      <p className={`mentor-question ${record.question ? '' : 'unknown'}`}>{record.question ?? 'Вопрос неизвестен'}</p>
+      {own && !confirming && <button className="icon-button mentor-delete" aria-label={`Удалить вопрос «${record.question}»`} title="Удалить вопрос" onClick={() => setConfirming(true)}><Trash2 size={16} aria-hidden="true" /></button>}
+    </div>
     <p className="mentor-history-meta">{sourceLabels[record.source]} · {scopeLabel(lesson, record.scope)} · версия контента <code>{record.contentRevision}</code> · {new Date(record.createdAt).toLocaleString('ru-RU')}</p>
+    {confirming && <div className="mentor-confirm" role="group" aria-label="Подтверждение удаления">
+      <span>Удалить вопрос и ответ наставника? Отменить удаление нельзя.</span>
+      <button className="text-button" disabled={operation.busy} onClick={() => void operation.run(async () => {
+        await api.delete(`/api/mentor/feedback/${record.id}`);
+        answerDrafts.delete(record.id);
+        onChange();
+      })}>Да, удалить</button>
+      <button className="text-button" disabled={operation.busy} onClick={() => setConfirming(false)}>Отмена</button>
+      {operation.error && <p className="mentor-error" role="alert">{operation.error}</p>}
+    </div>}
     {record.markdown
       ? <details className="mentor-answer"><summary>Ответ наставника</summary><Prose interactiveGlossary={false}>{record.markdown}</Prose></details>
       : own && <AddAnswer api={api} record={record} onSaved={onChange} />}
-    {own && <DeleteQuestion api={api} record={record} onDeleted={onChange} />}
   </li>;
 }
 
@@ -118,28 +116,28 @@ function sectionGroups(lesson: Lesson, records: MentorFeedback[]) {
   return groups.filter(group => group.records.length);
 }
 
+// Collapsed by default; the summary shows how many records are inside.
 function MentorHistoryPanel({ api, lesson, scope, wholeLesson = false, title, version, onChange }: {
   api: Api; lesson: Lesson; scope?: string; wholeLesson?: boolean; title: string; version: number; onChange: () => void;
 }) {
   const { history, error, retry } = useMentorHistory(version);
-  const heading = useId();
   const lessonScopes = new Set([lessonRef(lesson.id), ...blockOptions(lesson).map(option => option.ref)]);
   const records = history?.feedback.filter(record => wholeLesson ? lessonScopes.has(record.scope) : !scope || record.scope === scope);
   const list = (items: MentorFeedback[]) => <ol className="mentor-history-list">
     {items.map(record => <HistoryItem key={record.id} api={api} lesson={lesson} record={record} onChange={onChange} />)}
   </ol>;
-  return <section className="mentor-section mentor-history" aria-labelledby={heading}>
-    <h3 id={heading}>{title}</h3>
+  return <details className="mentor-section mentor-history">
+    <summary><h3>{title}{records && <span className="mentor-history-count"> ({records.length})</span>}</h3></summary>
     {!history && !error && <p role="status">Загружаю историю…</p>}
     {error && <p role="alert">{error} <button className="text-button" onClick={retry}>Повторить</button></p>}
     {history && !records?.length && <p>Сохранённых вопросов здесь пока нет.</p>}
     {records && records.length > 0 && (wholeLesson
       ? sectionGroups(lesson, [...records].reverse()).map(group => <section className="mentor-history-group" key={group.id} aria-label={group.title}>
-        <h4>{group.title} <span className="mentor-history-count">· {group.records.length}</span></h4>{list(group.records)}
+        <h4>{group.title} <span className="mentor-history-count">({group.records.length})</span></h4>{list(group.records)}
       </section>)
       : list(records))}
     {!scope && !wholeLesson && history && history.exchanges.length > 0 && <details className="mentor-disclosure">
-      <summary>Экспортированные запросы · {history.exchanges.length}</summary>
+      <summary>Экспортированные запросы ({history.exchanges.length})</summary>
       {history.exchanges.map(({ context, response, receipt }) => <details className="mentor-history-entry" key={context.requestId}>
         <summary>{receipt ? 'Ответ применён' : 'Контекст экспортирован'} · {new Date(context.timestamp).toLocaleString('ru-RU')}</summary>
         <p>{context.currentLesson.selectedBlock?.section ?? context.currentLesson.title} · версия контекста {context.baseRevision}</p>
@@ -149,7 +147,7 @@ function MentorHistoryPanel({ api, lesson, scope, wholeLesson = false, title, ve
         {response && <details className="mentor-disclosure"><summary>Сохранённый ответ</summary><pre>{JSON.stringify(response, null, 2)}</pre></details>}
       </details>)}
     </details>}
-  </section>;
+  </details>;
 }
 
 // Ask drafts live for the page session, so closing the dialog to paste into a chat does not lose the question.
@@ -206,10 +204,15 @@ function ImportReview({ preview }: { preview: MentorPreview }) {
   </div>;
 }
 
+// The goal, scope and pasted response survive closing the dialog (including a stray backdrop click) while the page is open.
+// Personal-record choices are not kept: they are confirmed again for every export.
+const syncDraft = { question: '', blockId: undefined as string | undefined, raw: '' };
+
 function SyncMentor({ api, lesson, learner, drafts, onRecommendation }: Props & { onRecommendation: (recommendation: MentorRecommendation | null) => void }) {
-  const [selection, setSelection] = useState<MentorSelection>({ question: '', answerKeys: [], includeProject: false });
+  const [selection, setSelection] = useState<MentorSelection>({ question: syncDraft.question, blockId: syncDraft.blockId, answerKeys: [], includeProject: false });
   const [context, setContext] = useState<MentorExport>();
-  const [raw, setRaw] = useState('');
+  const [raw, setRaw] = useState(syncDraft.raw);
+  useEffect(() => { syncDraft.question = selection.question; syncDraft.blockId = selection.blockId; syncDraft.raw = raw; }, [selection.question, selection.blockId, raw]);
   const [preview, setPreview] = useState<MentorPreview>();
   const [receipt, setReceipt] = useState<MentorReceipt>();
   const [historyVersion, setHistoryVersion] = useState(0);
@@ -353,7 +356,15 @@ export function MentorDialog({ mode, onClose, onRecommendation, ...props }: Prop
     dialog?.querySelector<HTMLElement>('[data-mentor-focus]')?.focus();
     return () => { dialog?.close(); if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true }); };
   }, []);
-  return <dialog ref={ref} className="mentor-dialog" aria-labelledby="mentor-title" onCancel={event => { event.preventDefault(); onClose(); }}>
+  // A click on the backdrop closes the dialog. Both press and release must land outside, so selecting text inside and releasing outside keeps it open.
+  const pressedOutside = useRef(false);
+  const outside = (event: React.MouseEvent<HTMLDialogElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    return event.target === event.currentTarget && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom);
+  };
+  return <dialog ref={ref} className="mentor-dialog" aria-labelledby="mentor-title" onCancel={event => { event.preventDefault(); onClose(); }}
+    onMouseDown={event => { pressedOutside.current = outside(event); }}
+    onClick={event => { if (pressedOutside.current && outside(event)) onClose(); pressedOutside.current = false; }}>
     <header className="mentor-heading"><h2 id="mentor-title">{titles[mode.kind]}</h2><button className="icon-button" aria-label="Закрыть окно наставника" onClick={onClose}><X size={20} aria-hidden="true" /></button></header>
     <div className="mentor-body">{mode.kind === 'ask' ? <AskMentor {...props} blockId={mode.blockId} /> : mode.kind === 'editor' ? <LessonFeedback lesson={props.lesson} glossary={props.glossary} /> : <SyncMentor {...props} onRecommendation={onRecommendation} />}</div>
   </dialog>;

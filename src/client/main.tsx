@@ -174,8 +174,14 @@ function ReadyApp({ data }: { data: Bootstrap }) {
     if (!menu) return;
     document.querySelector<HTMLElement>('.global-nav a')?.focus();
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { setMenu(false); document.getElementById('mobile-nav-toggle')?.focus(); } };
+    // A press outside the open mobile menu closes it; the toggle button handles its own click.
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!document.getElementById('global-sidebar')?.contains(target) && !document.getElementById('mobile-nav-toggle')?.contains(target)) setMenu(false);
+    };
     window.addEventListener('keydown', escape);
-    return () => window.removeEventListener('keydown', escape);
+    document.addEventListener('pointerdown', outside);
+    return () => { window.removeEventListener('keydown', escape); document.removeEventListener('pointerdown', outside); };
   }, [menu]);
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('lab-theme') ?? 'system'; } catch { return 'system'; } });
   useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem('lab-theme', theme); } catch { /* Theme is an optional browser preference. */ } }, [theme]);
