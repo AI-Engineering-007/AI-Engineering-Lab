@@ -22,7 +22,7 @@ test.describe('history saved before questions were stored', () => {
     const item = dialog.locator('.mentor-history-item');
     await expect(item).toHaveCount(1);
     await expect(item.locator('.mentor-question')).toHaveText('Вопрос неизвестен');
-    await expect(item).toContainText('Синхронизация обучения · Подготовка к собеседованию · версия контента brownfield-context-recovery-3');
+    await expect(item).toContainText('Синхронизация обучения · Вопрос для собеседования · версия контента brownfield-context-recovery-3');
     await item.getByText('Ответ наставника').click();
     await expect(item.locator('strong', { hasText: 'ответ' })).toBeVisible();
     const answer = item.locator('.mentor-answer');
@@ -44,7 +44,7 @@ test.describe('lesson feedback for the editor after an earlier installation', ()
     const { csrfToken, lesson } = await (await page.request.get(`${lab.url}/api/bootstrap`)).json() as { csrfToken: string; lesson: { revision: string } };
     const save = (body: object) => page.request.put(`${lab.url}/api/mentor/feedback`, { headers: { origin: lab.url, 'x-csrf-token': csrfToken }, data: body });
     expect((await save({ id: randomUUID(), blockId: 'cross-check-claims', question: 'Сколько Claims достаточно для решения?', markdown: 'Одного-двух, которые влияют на ближайший шаг.' })).ok()).toBe(true);
-    expect((await save({ id: randomUUID(), blockId: 'orientation-theory', question: 'Приватный вопрос, который я не передаю' })).ok()).toBe(true);
+    expect((await save({ id: randomUUID(), blockId: 'return-after-break', question: 'Приватный вопрос, который я не передаю' })).ok()).toBe(true);
     await expect(page.getByRole('button', { name: 'Копировать урок' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Отзыв о уроке для редактора' }).click();
     const dialog = page.getByRole('dialog', { name: 'Отзыв о уроке для редактора' });
@@ -56,7 +56,7 @@ test.describe('lesson feedback for the editor after an earlier installation', ()
     await expect(dialog.getByText('Выбрано 2 из 2.', { exact: false })).toBeVisible();
     const boxes = dialog.getByRole('checkbox');
     await expect(boxes).toHaveCount(2);
-    // Lesson order: «Цель и границы» comes before «Практика».
+    // Lesson order: «Зачем восстанавливать контекст» comes before «Практика на HetmanInvest».
     await expect(boxes.nth(0)).toHaveAccessibleName(/Приватный вопрос/);
     await boxes.nth(0).uncheck();
     await expect(dialog.getByText('Выбрано 1 из 2.', { exact: false })).toBeVisible();
@@ -64,7 +64,7 @@ test.describe('lesson feedback for the editor after an earlier installation', ()
     await dialog.getByRole('button', { name: 'Копировать промпт' }).click();
     await expect(dialog.getByText('Промпт скопирован.')).toBeVisible();
     const request = await clipboard(page);
-    for (const part of ['Educational Editor', '## Что не сработало, по словам ученика\n\nПотерял нить в разборе примера.', '«Сверить выбранные Claims»', 'Сколько Claims достаточно для решения?', 'Одного-двух, которые влияют на ближайший шаг.', 'не хватает конкретики', '# Content Design Guidelines', `Версия контента: \`${lesson.revision}\``, '## Практика', '**Критерии выполнения:**', '### Термины урока']) expect(request).toContain(part);
+    for (const part of ['Educational Editor', '## Что не сработало, по словам ученика\n\nПотерял нить в разборе примера.', '«Сверь одно или два важных утверждения»', 'Сколько Claims достаточно для решения?', 'Одного-двух, которые влияют на ближайший шаг.', 'не хватает конкретики', '# Content Design Guidelines', `Версия контента: \`${lesson.revision}\``, '## Практика', '**Критерии выполнения:**', '### Термины урока']) expect(request).toContain(part);
     for (const part of ['Приватный вопрос', 'Fixture answer saved before refinement', 'Fixture note saved before refinement', 'Кабинет инвестора работает по сообщению пользователя']) expect(request).not.toContain(part);
     await page.screenshot({ path: `${screenshots}/refinement-editor-feedback-desktop.png` });
     expect((await new AxeBuilder({ page }).include('.mentor-dialog').analyze()).violations).toEqual([]);
@@ -93,7 +93,7 @@ test.describe('lesson feedback for the editor after an earlier installation', ()
     await page.mouse.click(350, 700);
     await expect(page.locator('#global-sidebar')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Открыть меню' })).toHaveAttribute('aria-expanded', 'false');
-    await page.locator('#block-orientation-theory').getByRole('button', { name: /Спросить об этом блоке/ }).scrollIntoViewIfNeeded();
+    await page.locator('#block-return-after-break').getByRole('button', { name: /Спросить об этом блоке/ }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${screenshots}/refinement-lesson-mobile.png` });
   });
 });

@@ -80,7 +80,7 @@ HTTP handlers разбирают вход, вызывают domain command и в
 
 ### Реализованное исключение для S01 refinement
 
-При старте `content-refinement.ts` допускает только переход от конкретного hash исходной revision 1 либо известной промежуточной revision 2 с ошибкой кодировки к закреплённому hash revision 3. Проверяются schema, цель, section IDs, существующие block IDs/types, learner keys/kinds и glossary references. В одной `BEGIN IMMEDIATE` transaction прежний документ добавляется в `lesson_content_history`, затем текущий заменяется с проверкой исходного hash. Ошибка откатывает обе операции. Неизвестная база или изменённый пакет остаются без замены, с предупреждением в UI.
+При старте `content-refinement.ts` допускает только переход от закреплённого hash revision 1, 2 или 3 к закреплённому hash revision 4 (ADR-25). Проверяются schema, ID урока, сохранение всех learner keys/kinds, единственное разрешённое новое поле, типы уцелевших block IDs и glossary references. В одной `BEGIN IMMEDIATE` transaction прежний документ добавляется в `lesson_content_history`, текущий заменяется с проверкой исходного hash, а новое поле создаётся пустым. Ошибка откатывает все три операции. Неизвестная база или изменённый пакет остаются без замены, с предупреждением в UI.
 
 Исправление не выполняет UPDATE/INSERT learner values, receipts или resume. Сохранённые ответы сохраняют прежний `content_revision`; только последующее действие пользователя записывает новую revision. Старый idempotency receipt возвращается без изменения формата. Архив пока не имеет UI просмотра. Это ограниченное release correction, разрешённое текущим запросом, а не публикация любых seed edits.
 

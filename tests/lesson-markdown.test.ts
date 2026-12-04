@@ -88,13 +88,13 @@ it('adds the learner comment and questions grouped by block in lesson order, wit
     comment: 'Потерял нить в разборе примера.',
     questions: [
       { blockId: 'cross-check-claims', question: 'Сколько Claims достаточно?', answer: 'Одного-двух, влияющих на решение.', contentRevision: lesson.revision },
-      { blockId: 'orientation-theory', question: 'Зачем четыре вопроса?', contentRevision: 'brownfield-context-recovery-2' },
+      { blockId: 'return-after-break', question: 'Зачем четыре вопроса?', contentRevision: 'brownfield-context-recovery-2' },
       { question: 'Как связаны разделы?', contentRevision: lesson.revision },
     ],
   });
   const questions = prompt.slice(prompt.indexOf('## Вопросы ученика по ходу урока'), prompt.indexOf('## Что сделать'));
   expect(prompt).toContain('## Что не сработало, по словам ученика\n\nПотерял нить в разборе примера.');
-  const positions = ['### Урок целиком', 'Как связаны разделы?', '`orientation-theory`', 'Зачем четыре вопроса?', '`cross-check-claims`', 'Сколько Claims достаточно?'].map(text => questions.indexOf(text));
+  const positions = ['### Урок целиком', 'Как связаны разделы?', '`return-after-break`', 'Зачем четыре вопроса?', '`cross-check-claims`', 'Сколько Claims достаточно?'].map(text => questions.indexOf(text));
   expect(positions.every(index => index >= 0)).toBe(true);
   expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   expect(questions).toContain('<mentor-answer>\n\nОдного-двух, влияющих на решение.\n\n</mentor-answer>');

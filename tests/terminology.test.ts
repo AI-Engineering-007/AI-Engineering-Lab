@@ -25,11 +25,11 @@ describe('shared terminology', () => {
     const duplicate = structuredClone(catalog); duplicate.terms[1].aliases.push('Claims');
     expect(glossaryCatalogSchema.safeParse(duplicate).success).toBe(false);
   });
-  it('formats the promised four questions as four ordered items', () => {
+  it('formats the six recovery steps as six ordered items', () => {
     const lesson = lessonSchema.parse(JSON.parse(readFileSync('content/seed/brownfield-context-recovery.json', 'utf8')));
-    const introduction = lesson.sections[0].blocks[0];
-    expect(introduction.type).toBe('explanation');
-    if (introduction.type === 'explanation') expect(introduction.markdown.match(/^\d\. /gm)).toHaveLength(4);
+    const procedure = lesson.sections.flatMap(s => s.blocks).find(b => b.id === 'recovery-procedure')!;
+    expect(procedure.type).toBe('explanation');
+    if (procedure.type === 'explanation') expect(procedure.markdown.match(/^\d\. /gm)).toHaveLength(6);
     expect(lesson.sections.flatMap(s => s.blocks).some(b => b.type === 'callout')).toBe(true);
   });
 });

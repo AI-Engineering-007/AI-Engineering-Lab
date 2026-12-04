@@ -17,7 +17,7 @@ describe('S01 persistence and integrity', () => {
     expect(store.values()['cross-check-claims'].value).toBe('not_started');
     for (const value of Object.values(store.values()).filter(v => v.kind === 'text')) expect(value.value).toBe('');
     expect(store.position()).toBeNull();
-    expect(store.lesson.sections).toHaveLength(9);
+    expect(store.lesson.sections).toHaveLength(8);
   });
   it('persists own answer, note, task and position after close and reopen without seed reset', () => {
     const { store, directory } = fixture();

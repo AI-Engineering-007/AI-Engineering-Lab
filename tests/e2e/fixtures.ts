@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
 type Lab = { url: string; restart: () => Promise<void> };
-export const test = base.extend<{ lab: Lab; labSeed: 'current' | 'legacy' | 'question-less-feedback' }>({
+export const test = base.extend<{ lab: Lab; labSeed: 'current' | 'legacy' | 'question-less-feedback' | 'revision-3' }>({
   labSeed: ['current', { option: true }],
   lab: async ({ browserName, labSeed }, use) => {
     if (browserName !== 'chromium') throw new Error('S01 browser verification currently targets Chromium.');
@@ -21,6 +21,18 @@ export const test = base.extend<{ lab: Lab; labSeed: 'current' | 'legacy' | 'que
       store.save({ key: 'lesson-notes', value: 'Fixture note saved before refinement', expectedVersion: 0, mutationId: randomUUID() });
       store.savePosition({ sectionId: 'mental-model', ratio: .2 });
       store.close();
+    }
+    if (labSeed === 'revision-3') {
+      // An S02 installation of revision 3 with own answers, a task state and an Ask Mentor record.
+      const store = new Store(directory, resolve('tests/fixtures/brownfield-context-recovery-3.json'));
+      store.save({ key: 'knowledge-answer', value: 'Fixture answer about Evidence saved on revision 3', expectedVersion: 0, mutationId: randomUUID() });
+      store.save({ key: 'obtain-summary', value: 'not_started', expectedVersion: 0, mutationId: randomUUID() });
+      store.savePosition({ sectionId: 'orientation', ratio: .6 });
+      store.close();
+      const db = new DatabaseSync(resolve(directory, 'lab.sqlite'));
+      const record = { id: randomUUID(), source: 'ask', scope: 'block:orientation-boundary', question: 'Fixture question about the boundary callout', markdown: 'Fixture mentor answer', createdAt: '2026-12-03T08:00:00.000Z', contentRevision: 'brownfield-context-recovery-3' };
+      db.prepare('INSERT INTO mentor_feedback VALUES (?, ?, ?, NULL)').run(record.id, 'c'.repeat(64), JSON.stringify(record));
+      db.close();
     }
     if (labSeed === 'question-less-feedback') {
       // Feedback saved by S02 before questions were stored with sync replies.
