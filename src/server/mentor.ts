@@ -144,7 +144,7 @@ export class MentorStore {
       schemaVersion: 'mentor-request/1', requestId, timestamp, instanceEpoch: instance_epoch, baseRevision: revision,
       learningGoal: mentorLearningGoal, mentorRules, ...scoped,
       unknowns: [
-        'Уровень компетенции и время на эту сессию неизвестны. Приложение не проверяло внешний репозиторий.',
+        'Время на эту сессию неизвестно. Приложение не проверяло внешний репозиторий.',
         'Личные записи включены по выбору пользователя. Отсутствие записи в пакете не означает, что работы не было.',
         ...(scoped.projectContext ? [] : ['Сведения о проекте исключены из пакета.']),
       ],
