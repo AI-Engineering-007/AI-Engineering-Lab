@@ -286,16 +286,39 @@ export class MentorStore {
     return record;
   }
 
+  // Saves an Ask question, optionally with its answer. A later call with the same id attaches the answer once.
   saveAsk(input: z.infer<typeof freeFeedbackSchema>) {
     return this.transact(() => {
       const fingerprint = hash(['ask', input]);
-      const old = this.existingFeedback(input.id, fingerprint);
-      if (old) return old;
       const context = this.lessonContext(input.blockId);
-      return this.writeFeedback({
-        id: input.id, source: 'ask', scope: context.targets.length === 1 && input.blockId ? context.targets[0].ref : context.ref,
-        question: input.question, markdown: input.markdown, createdAt: new Date().toISOString(), contentRevision: context.revision,
-      }, fingerprint);
+      const scope = context.targets.length === 1 && input.blockId ? context.targets[0].ref : context.ref;
+      const row = this.db.prepare('SELECT fingerprint, record_json FROM mentor_feedback WHERE id = ?').get(input.id) as { fingerprint: string; record_json: string } | undefined;
+      if (!row) {
+        const now = new Date().toISOString();
+        return this.writeFeedback({
+          id: input.id, source: 'ask', scope, question: input.question, createdAt: now, contentRevision: context.revision,
+          ...(input.markdown ? { markdown: input.markdown, answeredAt: now } : {}),
+        }, fingerprint);
+      }
+      const record = parse<MentorFeedback>(row.record_json);
+      if (row.fingerprint === fingerprint) return record;
+      if (record.source !== 'ask' || record.question !== input.question || record.scope !== scope) return conflict('feedback_conflict', 'Этот идентификатор уже использован для другой записи.');
+      if (!input.markdown || record.markdown === input.markdown) return record;
+      if (record.markdown) return conflict('answer_exists', 'К этому вопросу уже сохранён другой ответ.');
+      const answered = { ...record, markdown: input.markdown, answeredAt: new Date().toISOString() };
+      this.db.prepare('UPDATE mentor_feedback SET fingerprint = ?, record_json = ? WHERE id = ?').run(fingerprint, JSON.stringify(answered), input.id);
+      return answered;
+    });
+  }
+
+  // Only the learner's own Ask questions can be deleted. Sync feedback stays linked to its import receipt.
+  deleteAsk(id: string) {
+    return this.transact(() => {
+      const row = this.db.prepare('SELECT record_json FROM mentor_feedback WHERE id = ?').get(id) as { record_json: string } | undefined;
+      if (!row) return { id, deleted: false };
+      if (parse<MentorFeedback>(row.record_json).source !== 'ask') return conflict('feedback_not_deletable', 'Удалить можно только свой вопрос наставнику. Записи синхронизации связаны с квитанцией импорта.');
+      this.db.prepare('DELETE FROM mentor_feedback WHERE id = ?').run(id);
+      return { id, deleted: true };
     });
   }
 

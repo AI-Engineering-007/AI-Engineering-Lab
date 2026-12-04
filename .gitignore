@@ -12,3 +12,4 @@ playwright-report/
 *.sqlite-shm
 *.log
 .history
+.preview-data/

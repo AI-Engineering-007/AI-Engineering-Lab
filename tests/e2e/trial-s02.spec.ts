@@ -46,7 +46,10 @@ test.describe('installed revision 3', () => {
     await page.goto(`${lab.url}/#/lesson`);
     await expect(page.locator('#block-knowledge-answer').getByLabel('Мой ответ', { exact: true })).toHaveValue('Fixture answer about Evidence saved on revision 3');
     await expect(page.locator('#block-transfer-retry-answer').getByLabel('Мой ответ', { exact: true })).toHaveValue('');
+    // The removed block's question stays in the full sync history, which is collapsed by default.
     await page.getByRole('button', { name: 'Синхронизация обучения' }).click();
-    await expect(page.getByText('Fixture question about the boundary callout')).toBeVisible();
+    const dialog = page.getByRole('dialog', { name: 'Синхронизация обучения' });
+    await dialog.locator('details.mentor-history > summary').first().click();
+    await expect(dialog.getByText('Fixture question about the boundary callout')).toBeVisible();
   });
 });

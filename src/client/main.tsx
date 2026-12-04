@@ -1,6 +1,6 @@
 import { lazy, StrictMode, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BookOpen, Check, CheckCheck, CircleHelp, Compass, FileText, House, Layers3, Menu, MessageCircle, Moon, PanelLeftClose, PanelLeftOpen, RefreshCw, Save, ShieldCheck, Sun, X } from 'lucide-react';
+import { BookOpen, Check, CheckCheck, CircleHelp, Compass, FileText, House, Layers3, Menu, MessageCircle, Moon, PanelLeftClose, PanelLeftOpen, PencilLine, RefreshCw, Save, ShieldCheck, Sun, X } from 'lucide-react';
 import type { Block, Bootstrap, GlossaryCatalog, Lesson, Position } from '../shared/model';
 import { blockLabel, valueRef, type MentorRecommendation } from '../shared/mentor';
 import { Api, bootstrap, downloadText } from './api';
@@ -8,7 +8,6 @@ import { Learner, type Draft } from './learner';
 import { GlossaryList, GlossaryProvider, GlossaryTerm, GlossaryText } from './glossary';
 import { Prose, safeUrl } from './prose';
 import type { MentorMode } from './mentor';
-import { LessonExportActions } from './lesson-export';
 import './styles.css';
 
 const emptyGlossary: GlossaryCatalog = {};
@@ -101,8 +100,8 @@ function Today({ lesson, position, drafts, learner, openLesson, recommendation, 
   </main>;
 }
 
-function Workspace({ lesson, glossary, learner, drafts, initialPosition, onPosition, api, openMentor, targetBlock }: {
-  lesson: Lesson; glossary: GlossaryCatalog; learner: Learner; drafts: Record<string, Draft>; initialPosition: Position; onPosition: (p: Position) => void; api: Api;
+function Workspace({ lesson, learner, drafts, initialPosition, onPosition, api, openMentor, targetBlock }: {
+  lesson: Lesson; learner: Learner; drafts: Record<string, Draft>; initialPosition: Position; onPosition: (p: Position) => void; api: Api;
   openMentor: (mode: MentorMode) => void; targetBlock?: string;
 }) {
   const [current, setCurrent] = useState(initialPosition.sectionId);
@@ -149,8 +148,8 @@ function Workspace({ lesson, glossary, learner, drafts, initialPosition, onPosit
       <div className="lesson-mentor-actions">
         <button onClick={() => openMentor({ kind: 'ask' })}><MessageCircle size={16} aria-hidden="true" />Спросить наставника</button>
         <button onClick={() => openMentor({ kind: 'sync' })}><RefreshCw size={16} aria-hidden="true" />Синхронизация обучения</button>
+        <button onClick={() => openMentor({ kind: 'editor' })}><PencilLine size={16} aria-hidden="true" />Отзыв о уроке для редактора</button>
       </div>
-      <LessonExportActions lesson={lesson} glossary={glossary} />
       {positionError && <p role="alert" className="position-error">Не удалось сохранить позицию чтения. <button className="text-button" onClick={() => { void api.position(latestPosition.current).then(() => setPositionError(false)).catch(() => setPositionError(true)); }}>Повторить</button></p>}
       {lesson.sections.map(section => <section key={section.id} id={section.id} className="lesson-section" aria-labelledby={`${section.id}-title`}><div className="section-heading"><h2 id={`${section.id}-title`}>{section.title}</h2><p>{section.summary}</p></div>{section.blocks.map((block, index) => <div id={`block-${block.id}`} tabIndex={-1} key={block.id} className={`content-block block-${block.type}`}>
         <ContentBlock block={block} learner={learner} drafts={drafts} />
@@ -187,8 +186,14 @@ function ReadyApp({ data }: { data: Bootstrap }) {
     if (!menu) return;
     document.querySelector<HTMLElement>('.global-nav a')?.focus();
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { setMenu(false); document.getElementById('mobile-nav-toggle')?.focus(); } };
+    // A press outside the open mobile menu closes it; the toggle button handles its own click.
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!document.getElementById('global-sidebar')?.contains(target) && !document.getElementById('mobile-nav-toggle')?.contains(target)) setMenu(false);
+    };
     window.addEventListener('keydown', escape);
-    return () => window.removeEventListener('keydown', escape);
+    document.addEventListener('pointerdown', outside);
+    return () => { window.removeEventListener('keydown', escape); document.removeEventListener('pointerdown', outside); };
   }, [menu]);
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('lab-theme') ?? 'system'; } catch { return 'system'; } });
   useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem('lab-theme', theme); } catch { /* Theme is an optional browser preference. */ } }, [theme]);
@@ -249,7 +254,7 @@ function ReadyApp({ data }: { data: Bootstrap }) {
         <button id="mobile-nav-toggle" className="mobile-menu icon-button" aria-label="Открыть меню" aria-expanded={menu} aria-controls="global-sidebar" onClick={() => setMenu(!menu)}><Menu size={20} aria-hidden="true" /></button><span className="breadcrumb">Лаборатория <span>/</span> <strong>{page === 'today' ? 'Сегодня' : 'Текущий урок'}</strong></span></div><div className="topbar-actions"><span className={`global-save ${unsavedCount ? 'pending' : ''}`} role="status">{unsavedCount ? `${unsavedCount} ${unsavedCount === 1 ? 'запись ожидает' : 'записей ожидают'} сохранения` : 'Данные на этом устройстве'}</span><button className="icon-button theme-toggle" aria-label={dark ? 'Включить светлую тему' : 'Включить тёмную тему'} title={dark ? 'Светлая тема' : 'Тёмная тема'} onClick={() => setTheme(dark ? 'light' : 'dark')}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button></div></header>
       {data.contentWarning && <p className="content-warning" role="status">{data.contentWarning}</p>}{page === 'today'
         ? <Today lesson={data.lesson} position={position} drafts={drafts} learner={learner} openLesson={() => navigate('lesson')} recommendation={currentRecommendation} followRecommendation={followRecommendation} />
-        : <Workspace key={targetBlock ?? 'workspace'} lesson={data.lesson} glossary={data.glossary ?? emptyGlossary} learner={learner} drafts={drafts} initialPosition={destination} onPosition={setPosition} api={api} openMentor={setMentor} targetBlock={targetBlock} />}
+        : <Workspace key={targetBlock ?? 'workspace'} lesson={data.lesson} learner={learner} drafts={drafts} initialPosition={destination} onPosition={setPosition} api={api} openMentor={setMentor} targetBlock={targetBlock} />}
       {mentor && <Suspense fallback={null}><MentorDialog mode={mentor} onClose={() => setMentor(null)} onRecommendation={setRecommendation} api={api} lesson={data.lesson} glossary={data.glossary ?? emptyGlossary} learner={learner} drafts={drafts} /></Suspense>}
       </div></div></GlossaryProvider>;
 }

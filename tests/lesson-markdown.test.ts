@@ -75,6 +75,32 @@ it('prepares an editor request with the agreed principles, all review criteria a
   for (const text of ['Понятность', 'Логическая последовательность', 'Техническая корректность', 'Когнитивная нагрузка', 'Качество практических заданий', principles.trim(), lessonMarkdown(lesson, glossary)]) {
     expect(prompt).toContain(text);
   }
+  expect(prompt).toContain('Ученик не передал вопросов и замечаний.');
+  expect(prompt).not.toContain('## Вопросы ученика по ходу урока');
+  expect(prompt).not.toMatch(/PRIVATE_/);
+  expect(prompt).not.toContain(projectFact);
+});
+
+it('adds the learner comment and questions grouped by block in lesson order, with saved mentor answers', () => {
+  saveLearnerData();
+  const { lesson, glossary } = store;
+  const prompt = editorRequestPrompt(lesson, glossary, principles, {
+    comment: 'Потерял нить в разборе примера.',
+    questions: [
+      { blockId: 'cross-check-claims', question: 'Сколько Claims достаточно?', answer: 'Одного-двух, влияющих на решение.', contentRevision: lesson.revision },
+      { blockId: 'return-after-break', question: 'Зачем четыре вопроса?', contentRevision: 'brownfield-context-recovery-2' },
+      { question: 'Как связаны разделы?', contentRevision: lesson.revision },
+    ],
+  });
+  const questions = prompt.slice(prompt.indexOf('## Вопросы ученика по ходу урока'), prompt.indexOf('## Что сделать'));
+  expect(prompt).toContain('## Что не сработало, по словам ученика\n\nПотерял нить в разборе примера.');
+  const positions = ['### Урок целиком', 'Как связаны разделы?', '`return-after-break`', 'Зачем четыре вопроса?', '`cross-check-claims`', 'Сколько Claims достаточно?'].map(text => questions.indexOf(text));
+  expect(positions.every(index => index >= 0)).toBe(true);
+  expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+  expect(questions).toContain('<mentor-answer>\n\nОдного-двух, влияющих на решение.\n\n</mentor-answer>');
+  expect(questions).toContain('**Ответ наставника не сохранён.**');
+  expect(questions).toContain('задан к версии `brownfield-context-recovery-2`');
+  for (const text of ['потерял нить, слишком сложно, не соответствует теме, не хватает конкретики', 'То, что сработало, не переписывай.', principles.trim(), lessonMarkdown(lesson, glossary)]) expect(prompt).toContain(text);
   expect(prompt).not.toMatch(/PRIVATE_/);
   expect(prompt).not.toContain(projectFact);
 });
