@@ -82,3 +82,22 @@ describe('S01 persistence and integrity', () => {
     expect(() => new Store(directory)).toThrow('более новой');
   });
 });
+
+describe('exercise result fields', () => {
+  it('adds empty result fields to an installation made before them and keeps every other value', () => {
+    const { store, directory } = fixture();
+    store.save({ key: 'interview-answer', value: 'Fixture answer', expectedVersion: 0, mutationId: randomUUID() });
+    store.save({ key: 'recovery-evidence', value: 'Fixture evidence', expectedVersion: 0, mutationId: randomUUID() });
+    store.save({ key: 'obtain-summary-result', value: 'Fixture result', expectedVersion: 0, mutationId: randomUUID() });
+    const before = store.values();
+    store.close();
+    const db = new DatabaseSync(join(directory, 'lab.sqlite'));
+    db.exec("DELETE FROM learner_value_history WHERE key LIKE '%-result'; DELETE FROM learner_values WHERE key LIKE '%-result'");
+    db.close();
+    const reopened = new Store(directory); open.push(reopened);
+    const after = reopened.values();
+    for (const key of ['obtain-summary-result', 'cross-check-claims-result', 'write-handoff-result']) expect(after[key]).toMatchObject({ kind: 'text', value: '', rowVersion: 0 });
+    for (const [key, value] of Object.entries(before)) if (!key.endsWith('-result')) expect(after[key]).toEqual(value);
+    expect(reopened.save({ key: 'write-handoff-result', value: 'Handoff written', expectedVersion: 0, mutationId: randomUUID() }).value).toBe('Handoff written');
+  });
+});

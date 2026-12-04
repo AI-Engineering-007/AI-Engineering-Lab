@@ -18,6 +18,8 @@ export const exportSchema = z.strictObject({
 export const freeFeedbackSchema = z.strictObject({
   id: z.uuid(), blockId: id.optional(), question: text(4000), markdown: text(50_000).optional(),
 });
+// A learner remark about a lesson block for the editor. It is saved in the app and goes into the editor request.
+export const remarkSchema = z.strictObject({ id: z.uuid(), blockId: id.optional(), text: text(4000) });
 
 const actionFields = { objective: wireText(1000), reason: wireText(2000), expectedResult: wireText(1000), targetRef: ref };
 export const nextActionSchema = z.discriminatedUnion('kind', [
@@ -84,8 +86,10 @@ export type MentorPreview = {
   stale?: string; recommendation: MentorRecommendation | null; labels: Record<string, string>;
 };
 export type MentorFeedback = {
-  id: string; source: 'ask' | 'stale' | 'sync'; scope: string; createdAt: string;
+  id: string; source: 'ask' | 'stale' | 'sync' | 'remark'; scope: string; createdAt: string;
   contentRevision: string; question?: string;
+  // A remark for the editor keeps its text here; it has no question and no mentor answer.
+  remark?: string;
   // Ask saves the question when its prompt is copied; the mentor answer is attached later and may stay absent.
   markdown?: string; answeredAt?: string;
 };

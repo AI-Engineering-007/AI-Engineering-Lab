@@ -4,26 +4,65 @@ import type { APIRequestContext } from '@playwright/test';
 type State = { lesson: { revision: string }; values: Record<string, { value: string; contentRevision?: string }>; position: unknown };
 const state = async (request: APIRequestContext, url: string) => (await (await request.get(`${url}/api/bootstrap`)).json()) as State;
 
-test('the trial revision is identified and lesson feedback survives reload and copies as one batch', async ({ page, request, lab, context }) => {
+test('remarks for the editor are left at a block, survive reload and go into the editor request', async ({ page, request, lab, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: lab.url });
   await page.goto(`${lab.url}/#/lesson`);
   await expect(page.locator('.lesson-header')).toContainText('Версия контента: brownfield-context-recovery-4');
-  const notes = page.getByLabel('Наблюдения, вопросы и ссылки', { exact: true });
-  const first = 'Как читать отчёт, спецификацию и тест → «Если два человека ссылаются на один журнал» → fixture: непонятно, к чему пример';
-  const second = 'Практика на HetmanInvest → «Сессия заканчивается записью о проверке» → fixture: мешает порядок абзацев → идея: поменять местами';
-  await notes.fill(first);
-  await expect.poll(async () => (await state(request, lab.url)).values['lesson-notes'].value).toBe(first);
-  await notes.fill(`${first}\n${second}`);
-  await expect.poll(async () => (await state(request, lab.url)).values['lesson-notes'].value).toBe(`${first}\n${second}`);
+  await expect(page.getByRole('heading', { name: 'Личные заметки' })).toHaveCount(0);
+  const first = 'fixture: непонятно, к чему пример с журналом';
+  const second = 'fixture: мешает порядок абзацев, идея: поменять местами';
+  const leave = async (blockId: string, text: string) => {
+    await page.locator(`#block-${blockId}`).getByRole('button', { name: /Вопрос или замечание к блоку/ }).click();
+    await page.getByRole('button', { name: 'Замечание для редактора', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Замечание для редактора' });
+    await dialog.getByLabel('Замечание', { exact: true }).fill(text);
+    await dialog.getByRole('button', { name: 'Сохранить замечание' }).click();
+    await expect(dialog.getByText('Замечание сохранено.', { exact: false })).toBeVisible();
+    await expect(dialog.getByLabel('Замечание', { exact: true })).toHaveValue('');
+    await expect(dialog.getByRole('heading', { name: 'Замечания к этому блоку (1)' })).toBeVisible();
+    await page.keyboard.press('Escape');
+  };
+  await leave('csv-report-claims', first);
+  // The dialog remembers the remark mode for the next block in this session.
+  await page.locator('#block-practice-scope').getByRole('button', { name: /Вопрос или замечание к блоку/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Замечание для редактора' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await leave('practice-scope', second);
+  const history = await (await request.get(`${lab.url}/api/mentor/history`)).json() as { feedback: { source: string; remark?: string }[] };
+  expect(history.feedback.map(record => [record.source, record.remark])).toEqual([['remark', second], ['remark', first]]);
+
   await page.reload();
-  await expect(notes).toHaveValue(`${first}\n${second}`);
-  await page.getByRole('button', { name: 'Копировать заметки' }).click();
-  await expect(page.getByText('Скопировано', { exact: true })).toBeVisible();
-  // Windows clipboard may return CRLF line endings.
-  expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')).toBe(`${first}\n${second}`);
-  // The note stays a personal record: it is not turned into mentor history.
-  const history = await (await request.get(`${lab.url}/api/mentor/history`)).json() as { feedback: unknown[] };
-  expect(history.feedback).toEqual([]);
+  await page.getByRole('button', { name: 'Отзыв о уроке для редактора' }).click();
+  const editor = page.getByRole('dialog', { name: 'Отзыв о уроке для редактора' });
+  await expect(editor.getByRole('heading', { name: 'Замечания к блокам (2)' })).toBeVisible();
+  await expect(editor.getByRole('heading', { name: 'Прежние личные заметки' })).toHaveCount(0);
+  await editor.getByRole('button', { name: 'Копировать промпт' }).click();
+  await expect(editor.getByText('Промпт скопирован.')).toBeVisible();
+  const prompt = (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n');
+  const remarks = prompt.slice(prompt.indexOf('## Замечания ученика к блокам'), prompt.indexOf('## Что сделать'));
+  expect(remarks.indexOf(`**Замечание.** ${first}`)).toBeGreaterThan(remarks.indexOf('`csv-report-claims`'));
+  expect(remarks.indexOf(`**Замечание.** ${second}`)).toBeGreaterThan(remarks.indexOf('`practice-scope`'));
+  // Remarks are not mixed into the Ask Mentor history of a block.
+  await page.keyboard.press('Escape');
+  await page.locator('#block-csv-report-claims').getByRole('button', { name: /Вопрос или замечание к блоку/ }).click();
+  await page.getByRole('button', { name: 'Вопрос наставнику', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Спросить наставника' }).getByRole('heading', { name: 'Вопросы и ответы (0)' })).toBeVisible();
+});
+
+test('the block action adds no line of its own and stays beside the block on every width', async ({ page, lab }) => {
+  for (const width of [1280, 900, 390, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`${lab.url}/#/lesson`);
+    const block = page.locator('#block-return-after-break');
+    const [blockBox, contentBox, buttonBox] = await Promise.all([block.boundingBox(), block.locator('.prose').boundingBox(), block.getByRole('button', { name: /Вопрос или замечание к блоку/ }).boundingBox()]);
+    expect(Math.abs(blockBox!.height - contentBox!.height)).toBeLessThan(1);
+    expect(buttonBox!.width).toBeGreaterThanOrEqual(44);
+    expect(buttonBox!.height).toBeGreaterThanOrEqual(44);
+    // The icon sits in the gutter right of the text; at most the edge of its 44px target reaches into it.
+    expect(buttonBox!.x).toBeGreaterThan(contentBox!.x + contentBox!.width - 8);
+    expect(Math.abs(buttonBox!.y - contentBox!.y)).toBeLessThan(12);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
 });
 
 test('the new transfer question saves its own answer', async ({ page, request, lab }) => {

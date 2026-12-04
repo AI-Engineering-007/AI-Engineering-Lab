@@ -3,11 +3,11 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import {
   blockLabel, blockRef, lessonRef, mentorLearningGoal, mentorResponseSchema, mentorRules, valueRef,
-  type exportSchema, type freeFeedbackSchema, type MentorContext, type MentorExport, type MentorFeedback,
+  type exportSchema, type freeFeedbackSchema, type remarkSchema, type MentorContext, type MentorExport, type MentorFeedback,
   type MentorHistory, type MentorPreview, type MentorReceipt, type MentorRecommendation, type MentorResponse,
   type MentorSelection, type MentorTarget, type NextAction,
 } from '../shared/mentor.js';
-import type { GlossaryCatalog, LearnerValue, Lesson } from '../shared/model.js';
+import { exerciseResultKey, type GlossaryCatalog, type LearnerValue, type Lesson } from '../shared/model.js';
 import { StoreError } from './store-error.js';
 
 export const mentorMigration = `
@@ -116,7 +116,7 @@ export class MentorStore {
   private sharedContext(selection: MentorSelection) {
     const currentLesson = this.lessonContext(selection.blockId);
     const available = this.values();
-    const inScope = new Set(currentLesson.targets.map(target => target.blockId));
+    const inScope = new Set(currentLesson.targets.flatMap(target => target.type === 'exercise' ? [target.blockId, exerciseResultKey(target.blockId)] : [target.blockId]));
     if (!selection.blockId) {
       inScope.add('lesson-notes');
       inScope.add('stop-note');
@@ -215,7 +215,8 @@ export class MentorStore {
     if (response.baseRevision !== context.baseRevision) return conflict('revision_mismatch', 'Версия в ответе отличается от версии экспортированного запроса.');
 
     const { targets } = context.currentLesson;
-    const labelForKey = (key: string) => targets.find(item => item.blockId === key)?.label ?? (key === 'stop-note' ? 'Точка остановки' : 'Личные заметки');
+    const exercise = (key: string) => targets.find(item => item.type === 'exercise' && exerciseResultKey(item.blockId) === key);
+    const labelForKey = (key: string) => targets.find(item => item.blockId === key)?.label ?? (exercise(key) ? `Результат · ${exercise(key)!.label}` : key === 'stop-note' ? 'Точка остановки' : 'Личные заметки');
     const labels = Object.fromEntries([
       [context.currentLesson.ref, context.currentLesson.title],
       ...targets.map(target => [target.ref, target.label]),
@@ -311,12 +312,24 @@ export class MentorStore {
     });
   }
 
-  // Only the learner's own Ask questions can be deleted. Sync feedback stays linked to its import receipt.
-  deleteAsk(id: string) {
+  // Saves a remark for the editor. Repeating the same request returns the same record.
+  saveRemark(input: z.infer<typeof remarkSchema>) {
+    return this.transact(() => {
+      const fingerprint = hash(['remark', input]);
+      const old = this.existingFeedback(input.id, fingerprint);
+      if (old) return old;
+      const context = this.lessonContext(input.blockId);
+      const scope = context.targets.length === 1 && input.blockId ? context.targets[0].ref : context.ref;
+      return this.writeFeedback({ id: input.id, source: 'remark', scope, remark: input.text, createdAt: new Date().toISOString(), contentRevision: context.revision }, fingerprint);
+    });
+  }
+
+  // Only the learner's own Ask questions and remarks can be deleted. Sync feedback stays linked to its import receipt.
+  deleteOwn(id: string) {
     return this.transact(() => {
       const row = this.db.prepare('SELECT record_json FROM mentor_feedback WHERE id = ?').get(id) as { record_json: string } | undefined;
       if (!row) return { id, deleted: false };
-      if (parse<MentorFeedback>(row.record_json).source !== 'ask') return conflict('feedback_not_deletable', 'Удалить можно только свой вопрос наставнику. Записи синхронизации связаны с квитанцией импорта.');
+      if (!['ask', 'remark'].includes(parse<MentorFeedback>(row.record_json).source)) return conflict('feedback_not_deletable', 'Удалить можно только свой вопрос наставнику или замечание. Записи синхронизации связаны с квитанцией импорта.');
       this.db.prepare('DELETE FROM mentor_feedback WHERE id = ?').run(id);
       return { id, deleted: true };
     });
