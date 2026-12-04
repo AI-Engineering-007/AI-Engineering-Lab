@@ -142,3 +142,16 @@ it('adds remarks grouped by block and the former notes only when the learner inc
   expect(withNotes).toContain('Личные ответы на задания, статусы');
   expect(withNotes).toContain('По каждому вопросу и замечанию ученика');
 });
+
+// ENGI-7: assessment is out of the current scope, so the installed lesson and the mentor prompts do not mention it.
+it('keeps the assessment caveat out of the lesson text and the mentor prompts', () => {
+  const { lesson, glossary } = store;
+  const caveat = /уров\S* компетенц|оценк\S* компетенц|Состояние заданий, оценки/i;
+  for (const prompt of [askMentorPrompt(lesson, glossary, 'Вопрос об уроке'), askMentorPrompt(lesson, glossary, 'Вопрос', 'mastery-criteria'), editorRequestPrompt(lesson, glossary, '')]) {
+    expect(prompt).not.toMatch(caveat);
+  }
+  const { prompt, context } = store.mentor.previewExport({ question: 'Что дальше?', answerKeys: [], includeProject: false });
+  expect(prompt).not.toMatch(caveat);
+  expect(context.unknowns).toContain('Время на эту сессию неизвестно. Приложение не проверяло внешний репозиторий.');
+  expect(mentorRules.at(-1)).toBe('Доступны запись обратной связи и рекомендация. Состояние заданий, проект и содержание урока меняет пользователь.');
+});

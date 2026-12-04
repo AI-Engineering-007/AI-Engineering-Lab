@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
 type Lab = { url: string; restart: () => Promise<void> };
-export const test = base.extend<{ lab: Lab; labSeed: 'current' | 'legacy' | 'question-less-feedback' | 'revision-3' }>({
+export const test = base.extend<{ lab: Lab; labSeed: 'current' | 'legacy' | 'question-less-feedback' | 'revision-3' | 'revision-4' }>({
   labSeed: ['current', { option: true }],
   lab: async ({ browserName, labSeed }, use) => {
     if (browserName !== 'chromium') throw new Error('S01 browser verification currently targets Chromium.');
@@ -32,6 +32,19 @@ export const test = base.extend<{ lab: Lab; labSeed: 'current' | 'legacy' | 'que
       const db = new DatabaseSync(resolve(directory, 'lab.sqlite'));
       const record = { id: randomUUID(), source: 'ask', scope: 'block:orientation-boundary', question: 'Fixture question about the boundary callout', markdown: 'Fixture mentor answer', createdAt: '2026-12-03T08:00:00.000Z', contentRevision: 'brownfield-context-recovery-3' };
       db.prepare('INSERT INTO mentor_feedback VALUES (?, ?, ?, NULL)').run(record.id, 'c'.repeat(64), JSON.stringify(record));
+      db.close();
+    }
+    if (labSeed === 'revision-4') {
+      // The trial installation from ENGI-4: every task marked, own answers, a reading position and an Ask Mentor record.
+      const store = new Store(directory, resolve('tests/fixtures/brownfield-context-recovery-4.json'));
+      store.save({ key: 'knowledge-answer', value: 'Fixture answer saved on revision 4', expectedVersion: 0, mutationId: randomUUID() });
+      store.save({ key: 'transfer-retry-answer', value: 'Fixture transfer answer saved on revision 4', expectedVersion: 0, mutationId: randomUUID() });
+      for (const key of ['obtain-summary', 'cross-check-claims', 'write-handoff']) store.save({ key, value: 'completed', expectedVersion: 0, mutationId: randomUUID() });
+      store.savePosition({ sectionId: 'assessment', ratio: .3 });
+      store.close();
+      const db = new DatabaseSync(resolve(directory, 'lab.sqlite'));
+      const record = { id: randomUUID(), source: 'ask', scope: 'block:mastery-criteria', question: 'Fixture question about the mastery criteria', markdown: 'Fixture mentor answer', createdAt: '2026-12-04T08:00:00.000Z', contentRevision: 'brownfield-context-recovery-4' };
+      db.prepare('INSERT INTO mentor_feedback VALUES (?, ?, ?, NULL)').run(record.id, 'e'.repeat(64), JSON.stringify(record));
       db.close();
     }
     if (labSeed === 'question-less-feedback') {

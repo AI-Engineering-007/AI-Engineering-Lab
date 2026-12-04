@@ -68,7 +68,7 @@ test('asks at a block with one copy action, saves the question on copy and attac
   expect(iconBox!.x).toBeGreaterThan(questionBox!.x + questionBox!.width - 1);
   expect(Math.abs(iconBox!.y + iconBox!.height / 2 - (questionBox!.y + 12))).toBeLessThan(16);
   await expect(items.first()).toContainText(text);
-  await expect(items.first()).toContainText('Вопрос наставнику · Вопрос для собеседования · версия контента brownfield-context-recovery-4');
+  await expect(items.first()).toContainText('Вопрос наставнику · Вопрос для собеседования · версия контента brownfield-context-recovery-5');
   await page.screenshot({ path: `${screenshots}/refinement-ask-mentor-desktop.png` });
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
