@@ -66,7 +66,8 @@ Database, WAL files, `server.lock`, `.env`, test data и build output исклю
 - Today разделяет компетенцию Context Engineering и тему Brownfield Context Recovery. Учебная цель и ближайшее действие находятся в основной карточке; предварительный контекст HetmanInvest раскрывается ниже по запросу.
 - Learning Workspace содержит self-contained theory, mental model, source comparison, гипотетический engineering example, vocabulary, проверенные resource links, три practice exercises, knowledge/interview answers, reflection и evidence notes.
 - Все секции доступны сразу. Списки, таблицы и выделенные выводы помогают изучению и повторению. Подчёркнутые термины открывают общий glossary по hover, click, tap и с клавиатуры; определения содержат расшифровки аббревиатур, русское объяснение и English example. Resource links необязательны для понимания основы.
-- Answers, notes, reflection, evidence notes и task states сохраняются после 500 мс паузы и при уходе из изменённого текстового поля. `Ctrl+S` / `Cmd+S` отправляет ожидающие записи.
+- У каждого практического задания есть поле «Мой результат» под критериями выполнения.
+- Answers, notes, reflection, evidence notes, результаты заданий и task states сохраняются после 500 мс паузы и при уходе из изменённого текстового поля. `Ctrl+S` / `Cmd+S` отправляет ожидающие записи.
 - «Сохранено локально» появляется после server acknowledgement. Есть состояния ошибки, retry, copy/download черновика и разрешение конфликта двух вкладок.
 - Reading position сохраняет section и относительную точку внутри неё после 400 мс паузы прокрутки. Она восстанавливается после reload/restart.
 - Light/dark themes, responsive layout, mobile menu/section select, focus states и skip link доступны с первой версии.

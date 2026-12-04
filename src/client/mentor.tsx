@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, Copy, Trash2, X } from 'lucide-react';
 import { askMentorPrompt } from '../shared/lesson-markdown';
 import { blockRef, lessonRef, type MentorExport, type MentorFeedback, type MentorPreview, type MentorReceipt, type MentorRecommendation, type MentorSelection } from '../shared/mentor';
-import type { GlossaryCatalog, Lesson } from '../shared/model';
+import { exerciseResultKey, type GlossaryCatalog, type Lesson } from '../shared/model';
 import { Api, ApiError, bootstrap, downloadText } from './api';
 import type { Draft, Learner } from './learner';
 import { LessonFeedback } from './lesson-feedback';
@@ -40,10 +40,11 @@ function PrivacyFields({ lesson, drafts, selection, onChange }: Pick<Props, 'les
   selection: MentorSelection; onChange: (selection: MentorSelection) => void;
 }) {
   const labels = new Map(blockOptions(lesson).map(option => [option.id, option.label]));
+  for (const block of lesson.sections.flatMap(section => section.blocks)) if (block.type === 'exercise') labels.set(exerciseResultKey(block.id), `Результат · ${block.title}`);
   labels.set('lesson-notes', 'Личные заметки');
   labels.set('stop-note', 'Точка остановки');
   const candidates = Object.values(drafts).filter(draft => draft.saved.kind === 'text' && draft.text.trim() &&
-    (selection.blockId ? draft.saved.key === selection.blockId : labels.has(draft.saved.key)));
+    (selection.blockId ? [selection.blockId, exerciseResultKey(selection.blockId)].includes(draft.saved.key) : labels.has(draft.saved.key)));
   return <details className="mentor-disclosure">
     <summary>Личные данные{selection.answerKeys.length + Number(selection.includeProject) > 0 ? ` · выбрано ${selection.answerKeys.length + Number(selection.includeProject)}` : ''}</summary>
     <p>Проверь, можно ли передавать эти записи во внешний чат.</p>

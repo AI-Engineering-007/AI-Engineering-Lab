@@ -30,6 +30,9 @@ test('answers, notes, tasks and reading position survive browser reload and serv
   await page.goto(`${lab.url}/#/lesson`);
   await expect(page.getByLabel('Где продолжить')).toHaveCount(0);
   await page.getByLabel('Статус: Получи сводку Multica').selectOption('completed');
+  // The task result is written under the task itself.
+  await page.locator('#block-obtain-summary').getByLabel('Мой результат', { exact: true }).fill('Test fixture: summary link and two open claims.');
+  await saved(request, lab.url, 'obtain-summary-result', 'Test fixture: summary link and two open claims.');
   await page.getByLabel('Мой ответ для интервью', { exact: true }).fill('Test fixture: verify selected claims and preserve provenance.');
   // The block heading names the reflection field; no second label repeats it.
   await page.getByRole('textbox', { name: 'После практики сохрани собственное рассуждение.', exact: true }).fill('Test fixture reflection.');
@@ -43,6 +46,7 @@ test('answers, notes, tasks and reading position survive browser reload and serv
   await expect(page.getByRole('textbox', { name: 'После практики сохрани собственное рассуждение.', exact: true })).toHaveValue('Test fixture reflection.');
   await expect(page.getByRole('textbox', { name: 'Материалы проверки', exact: true })).toBeVisible();
   await expect(page.getByLabel('Статус: Получи сводку Multica')).toHaveValue('completed');
+  await expect(page.locator('#block-obtain-summary').getByLabel('Мой результат', { exact: true })).toHaveValue('Test fixture: summary link and two open claims.');
   await expect(page.locator('.lesson-outline a[aria-current]')).toHaveText('Как провести восстановление');
   await page.getByRole('link', { name: 'Сегодня', exact: true }).click();
   await expect(page.getByLabel('Где продолжить')).toHaveValue('Test fixture: review one unknown.');

@@ -7,7 +7,7 @@ import {
   type MentorHistory, type MentorPreview, type MentorReceipt, type MentorRecommendation, type MentorResponse,
   type MentorSelection, type MentorTarget, type NextAction,
 } from '../shared/mentor.js';
-import type { GlossaryCatalog, LearnerValue, Lesson } from '../shared/model.js';
+import { exerciseResultKey, type GlossaryCatalog, type LearnerValue, type Lesson } from '../shared/model.js';
 import { StoreError } from './store-error.js';
 
 export const mentorMigration = `
@@ -116,7 +116,7 @@ export class MentorStore {
   private sharedContext(selection: MentorSelection) {
     const currentLesson = this.lessonContext(selection.blockId);
     const available = this.values();
-    const inScope = new Set(currentLesson.targets.map(target => target.blockId));
+    const inScope = new Set(currentLesson.targets.flatMap(target => target.type === 'exercise' ? [target.blockId, exerciseResultKey(target.blockId)] : [target.blockId]));
     if (!selection.blockId) {
       inScope.add('lesson-notes');
       inScope.add('stop-note');
@@ -215,7 +215,8 @@ export class MentorStore {
     if (response.baseRevision !== context.baseRevision) return conflict('revision_mismatch', 'Версия в ответе отличается от версии экспортированного запроса.');
 
     const { targets } = context.currentLesson;
-    const labelForKey = (key: string) => targets.find(item => item.blockId === key)?.label ?? (key === 'stop-note' ? 'Точка остановки' : 'Личные заметки');
+    const exercise = (key: string) => targets.find(item => item.type === 'exercise' && exerciseResultKey(item.blockId) === key);
+    const labelForKey = (key: string) => targets.find(item => item.blockId === key)?.label ?? (exercise(key) ? `Результат · ${exercise(key)!.label}` : key === 'stop-note' ? 'Точка остановки' : 'Личные заметки');
     const labels = Object.fromEntries([
       [context.currentLesson.ref, context.currentLesson.title],
       ...targets.map(target => [target.ref, target.label]),
