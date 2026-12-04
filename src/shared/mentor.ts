@@ -16,7 +16,7 @@ export const exportSchema = z.strictObject({
   selection: mentorSelectionSchema, requestId: z.uuid(), timestamp: z.iso.datetime(), fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
 });
 export const freeFeedbackSchema = z.strictObject({
-  id: z.uuid(), blockId: id.optional(), question: text(4000), markdown: text(50_000),
+  id: z.uuid(), blockId: id.optional(), question: text(4000), markdown: text(50_000).optional(),
 });
 
 const actionFields = { objective: wireText(1000), reason: wireText(2000), expectedResult: wireText(1000), targetRef: ref };
@@ -84,8 +84,10 @@ export type MentorPreview = {
   stale?: string; recommendation: MentorRecommendation | null; labels: Record<string, string>;
 };
 export type MentorFeedback = {
-  id: string; source: 'ask' | 'stale' | 'sync'; scope: string; markdown: string; createdAt: string;
+  id: string; source: 'ask' | 'stale' | 'sync'; scope: string; createdAt: string;
   contentRevision: string; question?: string;
+  // Ask saves the question when its prompt is copied; the mentor answer is attached later and may stay absent.
+  markdown?: string; answeredAt?: string;
 };
 export type MentorHistory = {
   feedback: MentorFeedback[];

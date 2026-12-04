@@ -21,7 +21,7 @@ function response(context: MentorContext): MentorResponse {
   };
 }
 
-test('asks at a block with one copy action, keeps the question with the answer and restores focus', async ({ context, page, lab }) => {
+test('asks at a block with one copy action, saves the question on copy and attaches the answer under it', async ({ context, page, lab }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto(`${lab.url}/#/lesson/knowledge-and-interview`);
   const block = page.locator('#block-interview-answer');
@@ -40,34 +40,40 @@ test('asks at a block with one copy action, keeps the question with the answer a
   await expect(dialog.getByText('Личные данные')).toHaveCount(0);
   await expect(dialog.getByText(/ChatGPT/)).toHaveCount(0);
   await expect(dialog.getByRole('heading', { name: 'Вопросы и ответы' })).toBeVisible();
-  await expect(dialog.getByText('Сохранённых ответов здесь пока нет.')).toBeVisible();
+  await expect(dialog.getByText('Сохранённых вопросов здесь пока нет.')).toBeVisible();
   const copy = dialog.getByRole('button', { name: 'Копировать промпт' });
   await expect(copy).toBeDisabled();
   const text = 'Как объяснить на интервью, почему сводку агента нужно проверять?';
   await question.fill(text);
   await copy.click();
   await expect(dialog.getByText('Промпт скопирован.')).toBeVisible();
+  await expect(dialog.getByText('Вопрос сохранён в истории. Ответ наставника можно добавить под ним.')).toBeVisible();
   const copied = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n');
   await dialog.getByText(/Показать полный промпт · .* символов/).click();
   expect(copied).toBe(await dialog.getByRole('textbox', { name: 'Полный промпт' }).inputValue());
   for (const part of ['Компетенция: Context Engineering', 'Учебная цель урока:', '<!-- block: obtain-summary -->', '**[ВЫБРАННЫЙ БЛОК: начало]**\n\n<!-- block: interview-answer -->', 'Context Engineering**. Подбор']) expect(copied).toContain(part);
   expect(copied.trimEnd().endsWith(text)).toBe(true);
   for (const part of ['Личный черновик', 'mentor-response/1', 'Кабинет инвестора работает по сообщению пользователя']) expect(copied).not.toContain(part);
+  const items = dialog.locator('.mentor-history-item');
+  await expect(items).toHaveCount(1);
+  await expect(items.first()).toContainText(text);
+  await expect(items.first()).toContainText('Вопрос наставнику · Подготовка к собеседованию · версия контента brownfield-context-recovery-3');
   await page.screenshot({ path: `${screenshots}/refinement-ask-mentor-desktop.png` });
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
   await trigger.click();
   await expect(dialog.getByLabel('Учебный вопрос')).toHaveValue(text);
-  await dialog.getByText('Сохранить ответ из чата').click();
-  await dialog.getByLabel('Ответ наставника').fill('Отдельно назови **свой вывод**.\n\n[опасная ссылка](javascript:alert%281%29)\n\n<img src="x" onerror="alert(1)">\n\n![обычная картинка](https://external.invalid/pixel.png)');
-  await dialog.getByRole('button', { name: 'Сохранить ответ', exact: true }).click();
-  await expect(dialog.getByText('Вопрос и ответ сохранены в истории.')).toBeVisible();
-  await expect(dialog.getByLabel('Учебный вопрос')).toHaveValue('');
-  const item = dialog.locator('.mentor-history-item').filter({ hasText: text });
-  await expect(item).toContainText('Вопрос наставнику · Подготовка к собеседованию · версия контента brownfield-context-recovery-3');
+  await dialog.getByRole('button', { name: 'Копировать промпт' }).click();
+  await expect(dialog.getByText('Вопрос сохранён в истории. Ответ наставника можно добавить под ним.')).toBeVisible();
+  await expect(items).toHaveCount(1);
+  const item = items.first();
+  await item.getByText('Добавить ответ наставника').click();
+  await item.getByLabel('Ответ наставника').fill('Отдельно назови **свой вывод**.\n\n[опасная ссылка](javascript:alert%281%29)\n\n<img src="x" onerror="alert(1)">\n\n![обычная картинка](https://external.invalid/pixel.png)');
+  await item.getByRole('button', { name: 'Сохранить ответ' }).click();
+  await expect(item.getByText('Добавить ответ наставника')).toHaveCount(0);
   await expect(item.locator('strong', { hasText: 'свой вывод' })).toBeHidden();
-  await item.getByText('Ответ наставника').click();
+  await item.getByText('Ответ наставника', { exact: true }).click();
   await expect(item.locator('strong', { hasText: 'свой вывод' })).toBeVisible();
   await expect(item.getByText('опасная ссылка')).toBeVisible();
   await expect(item.getByRole('link', { name: 'опасная ссылка' })).toHaveCount(0);
@@ -80,15 +86,16 @@ test('asks at a block with one copy action, keeps the question with the answer a
   await page.reload();
   await expect(learnerAnswer).toHaveValue('Личный черновик. Остаётся в уроке.');
   await trigger.click();
-  await expect(dialog.locator('.mentor-history-item').filter({ hasText: text })).toBeVisible();
+  await expect(dialog.locator('.mentor-history-item').filter({ hasText: text })).toContainText('Ответ наставника');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Спросить наставника', exact: true }).click();
-  await expect(dialog.getByText('Сохранённых ответов здесь пока нет.')).toBeVisible();
+  await expect(dialog.getByText('Сохранённых вопросов здесь пока нет.')).toBeVisible();
   await dialog.getByLabel('Учебный вопрос').fill('Как подойти к задаче восстановления контекста?');
   await dialog.getByRole('button', { name: 'Копировать промпт' }).click();
   const lessonPrompt = await page.evaluate(() => navigator.clipboard.readText());
   expect(lessonPrompt).toContain('Вопрос относится к уроку целиком.');
   expect(lessonPrompt).not.toContain('ВЫБРАННЫЙ БЛОК');
+  await expect(dialog.locator('.mentor-history-item')).toHaveCount(1);
 });
 
 test('exports filtered context in every format, previews and applies a response, and follows the recommendation after restart', async ({ page, lab }) => {

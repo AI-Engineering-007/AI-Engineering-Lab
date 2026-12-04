@@ -223,3 +223,21 @@ it('migrates an S01 database without rewriting learner values, receipts or resum
     expect(store.mentor.apply(raw, preview.fingerprint)).toEqual(receipt);
   } finally { store.close(); }
 });
+
+it('saves an Ask question on copy and attaches the mentor answer to it exactly once', async () => {
+  const question = { id: randomUUID(), blockId: 'interview-answer', question: 'Как обосновать вывод?' };
+  const saved = await put('feedback', question);
+  expect(saved.statusCode).toBe(200);
+  expect(saved.json()).toMatchObject({ source: 'ask', scope: blockRef('interview-answer'), question: question.question });
+  expect(saved.json()).not.toHaveProperty('markdown');
+  expect((await put('feedback', question)).json()).toEqual(saved.json());
+  const answered = await put('feedback', { ...question, markdown: 'Назови источник.' });
+  expect(answered.json()).toMatchObject({ ...saved.json(), markdown: 'Назови источник.' });
+  expect((await put('feedback', { ...question, markdown: 'Назови источник.' })).json()).toEqual(answered.json());
+  expect((await put('feedback', question)).json()).toEqual(answered.json());
+  expect((await put('feedback', { ...question, markdown: 'Другой ответ.' })).json().code).toBe('answer_exists');
+  expect((await put('feedback', { ...question, question: 'Другой вопрос' })).json().code).toBe('feedback_conflict');
+  expect((await put('feedback', { id: question.id, question: question.question })).json().code).toBe('feedback_conflict');
+  expect(store.mentor.history().feedback).toEqual([answered.json()]);
+  expect(store.values()['interview-answer'].rowVersion).toBe(0);
+});

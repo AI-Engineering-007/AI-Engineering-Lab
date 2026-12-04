@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures';
 
@@ -32,44 +32,54 @@ test.describe('history saved before questions were stored', () => {
   });
 });
 
-test.describe('lesson export after an earlier installation', () => {
+test.describe('lesson feedback for the editor after an earlier installation', () => {
   test.use({ labSeed: 'legacy' });
-  test('copies the installed lesson and an editor request without learner data, with a manual fallback', async ({ context, page, lab }) => {
+  test('sends selected questions with mentor answers and a comment, never learner answers, with a manual fallback', async ({ context, page, lab }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto(`${lab.url}/#/lesson`);
     await expect(page.locator('#interview-answer')).toHaveValue('Fixture answer saved before refinement');
     await expect(page.locator('#lesson-notes')).toHaveValue('Fixture note saved before refinement');
-    await page.getByRole('button', { name: 'Копировать урок' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Урок скопирован в Markdown' })).toContainText('символов. Личные ответы и заметки не включены.');
-    const lesson = await clipboard(page);
-    const { revision } = await (await page.request.get(`${lab.url}/api/bootstrap`)).json().then((data: { lesson: { revision: string } }) => data.lesson);
-    expect(lesson).toContain(`Версия контента: \`${revision}\``);
-    for (const part of ['# Brownfield Context Recovery', 'Идентификатор урока: `brownfield-context-recovery`', '## Образовательная цель', '## Практика', '**Критерии выполнения:**', '### Термины урока', '### Вопрос: Подготовка к собеседованию', '### Рефлексия:']) expect(lesson).toContain(part);
-    for (const part of ['Fixture answer saved before refinement', 'Fixture note saved before refinement', 'Кабинет инвестора работает по сообщению пользователя']) expect(lesson).not.toContain(part);
-    await page.screenshot({ path: `${screenshots}/refinement-lesson-export-desktop.png` });
-    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Скачать .md' }).click()]);
-    expect(file.suggestedFilename()).toBe('brownfield-context-recovery.md');
-    expect((await readFile((await file.path())!, 'utf8')).replaceAll('\r\n', '\n')).toBe(lesson);
+    const { csrfToken, lesson } = await (await page.request.get(`${lab.url}/api/bootstrap`)).json() as { csrfToken: string; lesson: { revision: string } };
+    const save = (body: object) => page.request.put(`${lab.url}/api/mentor/feedback`, { headers: { origin: lab.url, 'x-csrf-token': csrfToken }, data: body });
+    expect((await save({ id: randomUUID(), blockId: 'cross-check-claims', question: 'Сколько Claims достаточно для решения?', markdown: 'Одного-двух, которые влияют на ближайший шаг.' })).ok()).toBe(true);
+    expect((await save({ id: randomUUID(), blockId: 'orientation-theory', question: 'Приватный вопрос, который я не передаю' })).ok()).toBe(true);
+    await expect(page.getByRole('button', { name: 'Копировать урок' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Отзыв о уроке для редактора' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Отзыв о уроке для редактора' });
+    const comment = dialog.getByLabel(/Что не сработало в уроке/);
+    await expect(comment).toBeFocused();
+    await expect(dialog.getByText('Выбрано 2 из 2.', { exact: false })).toBeVisible();
+    const boxes = dialog.getByRole('checkbox');
+    await expect(boxes).toHaveCount(2);
+    // Lesson order: «Цель и границы» comes before «Практика».
+    await expect(boxes.nth(0)).toHaveAccessibleName(/Приватный вопрос/);
+    await boxes.nth(0).uncheck();
+    await expect(dialog.getByText('Выбрано 1 из 2.', { exact: false })).toBeVisible();
+    await comment.fill('Потерял нить в разборе примера.');
+    await dialog.getByRole('button', { name: 'Копировать промпт' }).click();
+    await expect(dialog.getByText('Промпт скопирован.')).toBeVisible();
+    const request = await clipboard(page);
+    for (const part of ['Educational Editor', '## Что не сработало, по словам ученика\n\nПотерял нить в разборе примера.', '«Сверить выбранные Claims»', 'Сколько Claims достаточно для решения?', 'Одного-двух, которые влияют на ближайший шаг.', 'не хватает конкретики', '# Content Design Guidelines', `Версия контента: \`${lesson.revision}\``, '## Практика', '**Критерии выполнения:**', '### Термины урока']) expect(request).toContain(part);
+    for (const part of ['Приватный вопрос', 'Fixture answer saved before refinement', 'Fixture note saved before refinement', 'Кабинет инвестора работает по сообщению пользователя']) expect(request).not.toContain(part);
+    await page.screenshot({ path: `${screenshots}/refinement-editor-feedback-desktop.png` });
+    expect((await new AxeBuilder({ page }).include('.mentor-dialog').analyze()).violations).toEqual([]);
 
-    await page.getByRole('button', { name: 'Подготовить запрос на редактуру' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Запрос на редактуру скопирован' })).toBeVisible();
-    const editor = await clipboard(page);
-    for (const part of ['Educational Editor', 'Понятность', 'Логическая последовательность', 'Техническая корректность', 'Когнитивная нагрузка', 'Качество практических заданий', '# Content Design Guidelines', lesson]) expect(editor).toContain(part);
-    expect(editor).not.toContain('Fixture answer saved before refinement');
-
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Отзыв о уроке для редактора' }).click();
+    await expect(comment).toHaveValue('Потерял нить в разборе примера.');
+    await expect(boxes.nth(0)).not.toBeChecked();
     await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('Clipboard unavailable')); });
-    await page.getByRole('button', { name: 'Копировать урок' }).click();
-    const fallback = page.getByRole('textbox', { name: 'Урок в Markdown' });
+    await dialog.getByRole('button', { name: 'Копировать промпт' }).click();
+    const fallback = dialog.getByRole('textbox', { name: 'Полный запрос' });
     await expect(fallback).toBeFocused();
     expect(await fallback.evaluate(element => (element as HTMLTextAreaElement).selectionEnd)).toBe((await fallback.inputValue()).length);
-    expect((await fallback.inputValue()).replaceAll('\r\n', '\n')).toBe(lesson);
-    expect((await new AxeBuilder({ page }).include('.lesson-header').include('.lesson-export').analyze()).violations).toEqual([]);
+    expect((await fallback.inputValue()).replaceAll('\r\n', '\n')).toBe(request);
   });
 
   test('keeps the lesson header and block actions usable on a narrow screen', async ({ page, lab }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(`${lab.url}/#/lesson`);
-    await expect(page.getByRole('button', { name: 'Подготовить запрос на редактуру' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Отзыв о уроке для редактора' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.locator('#block-orientation-theory').getByRole('button', { name: /Спросить об этом блоке/ }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${screenshots}/refinement-lesson-mobile.png` });
